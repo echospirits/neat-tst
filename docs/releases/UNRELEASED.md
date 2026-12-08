@@ -1,5 +1,9 @@
 # Unreleased
 
+## Supplies barrel purchase discovery — December 8, 2026
+
+The Production purchase scan also looks for procurement correspondence about empty, used and filled barrels before a Dx5 alert or catalog match exists. It recognizes barrel, cask, cooperage and BBL wording in a buying context. Existing authenticated confirmation requirements still govern which purchases open a Supplies card.
+
 ## Account search by address — November 25, 2026
 
 Find Retail and Restaurant accounts by street address, city, county, state, ZIP, or a combination of address details. This works in Account Search, both account directories, and account pickers for Log Visit and scheduling. No migration is required.
