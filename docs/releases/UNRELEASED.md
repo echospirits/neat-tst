@@ -1,5 +1,9 @@
 # Unreleased
 
+## Placement evidence on retail accounts — December 8, 2026
+
+**Products to investigate** on Ohio retail accounts uses the same product eligibility, retail sell-through and Ohio craft comparisons as the Placement tab. Past placements show observed store sales and available inventory history. First-observed placements show statewide sales per 30 stocked days for the same SKU. The account panel links to Placement for that store.
+
 ## Retail Placement evidence — December 8, 2026
 
 Retail Intelligence now shows eligible products missing from a store’s latest confirmed Ohio assortment. Past placements lead with measured retail sell-through per 30 observed in-stock days. First-observed placements use the statewide rate for the same SKU. The tab shows supporting Ohio craft products of comparable style and price where verified sales are available, with product sources and coverage dates. Search and the existing account, visit and follow-up workflows carry store and product context. No migration or new refresh job is required.
