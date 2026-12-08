@@ -56,9 +56,12 @@ test('targeting requests refreshed research even when the previous snapshot is f
 });
 
 test('all required user surfaces use the centralized account target action and shared marker', () => {
-  for (const path of ['app/visits/LogVisitForm.tsx', 'app/opportunities/page.tsx', 'app/agency-focus/page.tsx', 'app/wholesale/[id]/page.tsx', 'app/agencies/[id]/page.tsx']) {
+  for (const path of ['app/visits/LogVisitForm.tsx', 'app/opportunities/page.tsx', 'app/agency-focus/AgencyOpportunitySecondaryActions.tsx', 'app/wholesale/[id]/page.tsx', 'app/agencies/[id]/page.tsx']) {
     const source = readFileSync(path, 'utf8');
     assert.match(source, /TargetAccountControl|targetAccount/);
+  }
+  for (const path of ['app/agency-focus/page.tsx', 'app/agency-focus/RetailPlacementSection.tsx']) {
+    assert.match(readFileSync(path, 'utf8'), /<AgencyOpportunitySecondaryActions\b/);
   }
   assert.match(readFileSync('app/components/TargetAccountMarker.tsx', 'utf8'), /TARGET ACCOUNT/);
   assert.match(readFileSync('app/account-targeting/actions.ts', 'utf8'), /scheduleTargetedAgencyResearch/);

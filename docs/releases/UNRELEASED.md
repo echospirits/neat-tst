@@ -1,5 +1,9 @@
 # Unreleased
 
+## Retail Placement evidence — December 8, 2026
+
+Retail Intelligence now shows eligible products missing from a store’s latest confirmed Ohio assortment. Past placements lead with measured retail sell-through per 30 observed in-stock days. First-observed placements use the statewide rate for the same SKU. The tab shows supporting Ohio craft products of comparable style and price where verified sales are available, with product sources and coverage dates. Search and the existing account, visit and follow-up workflows carry store and product context. No migration or new refresh job is required.
+
 ## Supplies barrel purchase discovery — December 8, 2026
 
 The Production purchase scan also looks for procurement correspondence about empty, used and filled barrels before a Dx5 alert or catalog match exists. It recognizes barrel, cask, cooperage and BBL wording in a buying context. Existing authenticated confirmation requirements still govern which purchases open a Supplies card.
