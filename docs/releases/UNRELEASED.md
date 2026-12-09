@@ -1,5 +1,9 @@
 # Unreleased
 
+## Stock availability in Retail Intelligence — December 9, 2026
+
+Dead Inventory requires 45 verified in-stock days without a sale. A confirmed stockout restarts the count and days with missing or unreconciled data do not count. The Recently restocked filter and each store's Intelligence tab show how many verified selling days have elapsed. The next intelligence refresh updates saved recommendations and fit scores using the existing stock and sales records.
+
 ## Ohio retail placement shadow forecast — December 9, 2026
 
 The optional OHLQ post-import processor forecasts 60 stocked days of net retail sell-through for exact Echo agency–SKU pairs using verified Ohio and store history. It detects placements from reconciled inventory, freezes an earlier forecast, and compares the outcome with a statewide baseline. A read-only report shows coverage, forecast errors, and corrected outcomes. The additive migration and `RETAIL_PLACEMENT_SHADOW_ENABLED=false` configuration are included in the local implementation. Release and activation await separate authorization. [Model and review guide](../engineering/retail-placement-shadow.md)
