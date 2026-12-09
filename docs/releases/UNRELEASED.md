@@ -1,5 +1,9 @@
 # Unreleased
 
+## Ohio retail placement shadow forecast — December 9, 2026
+
+The optional OHLQ post-import processor forecasts 60 stocked days of net retail sell-through for exact Echo agency–SKU pairs using verified Ohio and store history. It detects placements from reconciled inventory, freezes an earlier forecast, and compares the outcome with a statewide baseline. A read-only report shows coverage, forecast errors, and corrected outcomes. The additive migration and `RETAIL_PLACEMENT_SHADOW_ENABLED=false` configuration are included in the local implementation. Release and activation await separate authorization. [Model and review guide](../engineering/retail-placement-shadow.md)
+
 ## Placement evidence on retail accounts — December 8, 2026
 
 **Products to investigate** on Ohio retail accounts uses the same product eligibility, retail sell-through and Ohio craft comparisons as the Placement tab. Past placements show observed store sales and available inventory history. First-observed placements show statewide sales per 30 stocked days for the same SKU. The account panel links to Placement for that store.

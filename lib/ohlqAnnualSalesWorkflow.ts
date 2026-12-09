@@ -9,9 +9,11 @@ import { OHLQ_PERMANENT_SALES_VENDOR_ID, pruneOhlqAnnualSalesRows } from './ohlq
 import { runAgencyMarketIntelligenceAfterImport } from './agencyMarketIntelligenceService';
 import { runOpportunityIntelligenceAfterImport } from './opportunityEngine';
 import { runOhlqTenantInventoryWorkflow } from './ohlqTenantInventoryWorkflow';
+import { runRetailPlacementShadowAfterImport } from './retailPlacementShadowImport';
 import { toOhlqDateOnlyUtc } from './ohlqDataStatus';
 import {
   downloadOhlqSharedSalesReports,
+  getOhlqAgencyInventoryObservationDate,
   getOhlqAnnualSalesReportDate,
   type OhlqAnnualSalesDownloadOptions,
 } from './ohlqAnnualSalesReport';
@@ -35,6 +37,7 @@ export type OhlqAnnualSalesWorkflowOptions = {
   logger?: Logger;
   reportDate?: string;
   deferIntelligence?: boolean;
+  deferRetailPlacementShadow?: boolean;
 };
 
 const defaultDownloadOptions = (): OhlqAnnualSalesDownloadOptions => ({
@@ -163,10 +166,14 @@ export async function runOhlqAnnualSalesWorkflow(options: OhlqAnnualSalesWorkflo
     if (options.deferIntelligence) {
       logger.log(`Sales reports for ${reportDate} imported; intelligence and retention will run after inventory.`);
     }
+    const inventoryObservationDate = getOhlqAgencyInventoryObservationDate();
     let inventoryFailure: unknown = null;
     if (!options.deferIntelligence) {
       try { await runOhlqTenantInventoryWorkflow(); }
       catch (error) { inventoryFailure = error; logger.error('Inventory refresh failed; wholesale scoring will expose unverified availability.', error); }
+    }
+    if (!options.deferIntelligence && !options.deferRetailPlacementShadow) {
+      await runRetailPlacementShadowAfterImport({ observationDate: inventoryObservationDate, logger });
     }
     const opportunityIntelligence = options.deferIntelligence ? null : await runOpportunityIntelligenceAfterImport({
       reportDate: toOhlqDateOnlyUtc(reportDate),
