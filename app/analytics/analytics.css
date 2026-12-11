@@ -4,6 +4,7 @@
 .analytics-tabs a { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; border-bottom: 2px solid transparent; font-size: .875rem; font-weight: 600; text-decoration: none; }
 .analytics-tabs a:hover { background: var(--panel-2); }
 .analytics-tabs a[aria-current="page"] { border-bottom-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+html[data-theme="dark"] .analytics-workspace .analytics-tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--text); border-color: var(--accent-2); }
 .analytics-scope { display: flex; align-items: start; flex-wrap: wrap; gap: 4px 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .analytics-filters { flex: 1 1 380px; min-width: 0; }
 .analytics-product-picker { flex: 1 1 260px; min-width: 0; }
