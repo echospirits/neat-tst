@@ -1,5 +1,9 @@
 # Unreleased
 
+## Instagram Insights pilot — December 11, 2026
+
+Echo administrators can open **Analytics → Instagram Insights** in Neat TST to view the latest lifetime metrics on recent feed posts and Reels from `@echospirits`. The page fetches Meta Insights on demand and identifies the retrieval time. Missing fields display as unavailable. Instagram provides the per-post follower breakdown in its own post Insights. The TST deployment uses the server-side `INSTAGRAM_INSIGHTS_ACCESS_TOKEN` secret and the account-specific Meta grant. This pilot has no scheduler, historical storage, or publishing controls.
+
 ## Stock availability in Retail Intelligence — December 9, 2026
 
 Dead Inventory requires 45 verified in-stock days without a sale. A confirmed stockout restarts the count and days with missing or unreconciled data do not count. The Recently restocked filter and each store's Intelligence tab show how many verified selling days have elapsed. The next intelligence refresh updates saved recommendations and fit scores using the existing stock and sales records.

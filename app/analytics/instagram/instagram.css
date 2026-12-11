@@ -1,0 +1,26 @@
+.instagram-insights .analytics-kpi dd { margin: 0; }
+
+.instagram-post-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.instagram-post-list li + li { border-top: 1px solid var(--line); }
+
+.instagram-post-list a {
+  align-items: center;
+  display: grid;
+  gap: 4px 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  padding: 8px;
+}
+
+.instagram-post-list a[aria-current="page"] { font-weight: 650; }
+.instagram-post-list time { font-size: .875rem; }
+
+@media (max-width: 600px) {
+  .instagram-post-list a { grid-template-columns: minmax(0, 1fr); }
+}
