@@ -1,11 +1,13 @@
 import '../analytics.css';
 import './instagram.css';
 import Link from 'next/link';
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { getAppEnvironment } from '../../../lib/appEnvironment';
 import { buildPageMetadata } from '../../../lib/appBrand';
 import { requireEchoAdminSession } from '../../../lib/auth';
 import { formatEasternDate, formatEasternDateTime } from '../../../lib/dateTime';
+import { readInstagramAccountSummary } from '../../../lib/instagramAccountSummary';
 import {
   createInstagramInsightsClient,
   InstagramInsightsError,
@@ -14,6 +16,7 @@ import {
   type InstagramInsightsPost,
 } from '../../../lib/instagramInsights';
 import { EmptyState, PageHeader, SectionHeading } from '../../components/PageChrome';
+import { InstagramSummary } from './InstagramSummary';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -83,17 +86,18 @@ export default async function InstagramInsightsPage({
       const assigned = accounts.find(candidate => candidate.username.toLowerCase() === account.handle);
       if (!assigned) return { state: 'unassigned' } as const;
 
-      const { posts: rawPosts } = await client.readPosts(assigned.id);
-      const posts = rawPosts.filter(post => instagramPostSupportsInsights(post) && instagramPostKey(post.permalink))
+      const summary = readInstagramAccountSummary(client, assigned.id);
+      const feed = await client.readPosts(assigned.id).catch(() => null);
+      const posts = (feed?.posts ?? []).filter(post => instagramPostSupportsInsights(post) && instagramPostKey(post.permalink))
         .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
       const selected = postKey ? posts.find(post => instagramPostKey(post.permalink) === postKey) : posts[0];
-      if (!selected) return { state: 'ready', posts, selected: null } as const;
+      if (!selected) return { state: 'ready', summary, posts, selected: null, postsUnavailable: !feed } as const;
 
       try {
         const metrics = await client.readPostMetrics(selected);
-        return { state: 'ready', posts, selected, metrics, observedAt: new Date() } as const;
+        return { state: 'ready', summary, posts, selected, metrics, observedAt: new Date() } as const;
       } catch (error) {
-        return { state: 'ready', posts, selected, metricError: connectionMessage(error) } as const;
+        return { state: 'ready', summary, posts, selected, metricError: connectionMessage(error) } as const;
       }
     } catch (error) {
       return { state: 'error', message: connectionMessage(error) } as const;
@@ -126,6 +130,9 @@ export default async function InstagramInsightsPage({
     </section> : null}
     {data.state === 'error' ? <p className="notice" role="alert">{data.message}</p> : null}
     {data.state === 'ready' ? <>
+      <Suspense fallback={<section className="card workspace-section"><p role="status">Loading account totals…</p></section>}>
+        <InstagramSummary load={data.summary} />
+      </Suspense>
       {data.selected ? <section className="card workspace-section">
         <SectionHeading
           title={postTitle(data.selected)}
@@ -147,8 +154,8 @@ export default async function InstagramInsightsPage({
         <p className="muted">View the follower and non-follower split in Instagram’s post Insights.</p>
       </section> : <section className="card">
         <EmptyState
-          title={postKey ? 'Post outside the recent list' : 'No recent posts'}
-          description={postKey ? 'Select a post below to see its metrics.' : 'Recent feed posts and Reels will appear here when Instagram returns them.'}
+          title={data.postsUnavailable ? 'Recent posts unavailable' : postKey ? 'Post outside the recent list' : 'No recent posts'}
+          description={data.postsUnavailable ? 'Refresh metrics to try loading the posts again.' : postKey ? 'Select a post below to see its metrics.' : 'Recent feed posts and Reels will appear here when Instagram returns them.'}
         />
       </section>}
       {data.posts.length ? <section className="card workspace-section">

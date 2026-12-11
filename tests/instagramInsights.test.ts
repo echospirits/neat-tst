@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readInstagramAccountSummary } from '../lib/instagramAccountSummary';
 import { createInstagramInsightsClient, instagramPostKey } from '../lib/instagramInsights';
 
 const carousel = {
@@ -86,4 +87,81 @@ test('looks up Instagram assets explicitly on the Unified Login system user', as
     },
   });
   assert.deepEqual(await client.readAssignedAccounts(), [{ id: '1234', username: 'example' }]);
+});
+
+test('sums additive windows and follower changes without summing unique audiences', async () => {
+  const requests: URL[] = [];
+  const client = createInstagramInsightsClient({
+    accessToken: 'placeholder-token',
+    version: 'v27.0',
+    fetchResponse: async input => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.pathname.endsWith('/1234')) return Response.json({
+        id: '1234', username: 'example', followers_count: 800,
+      });
+      const metric = url.searchParams.get('metric');
+      if (metric === 'follows_and_unfollows') {
+        assert.equal(url.searchParams.get('breakdown'), 'follow_type');
+        return Response.json({ data: [{
+          name: metric,
+          total_value: { breakdowns: [{
+            dimension_keys: ['follow_type'],
+            results: [
+              { dimension_values: ['FOLLOWER'], value: 12 },
+              { dimension_values: ['NON_FOLLOWER'], value: 4 },
+            ],
+          }] },
+        }] });
+      }
+      return Response.json({ data: metric?.split(',').map(name => ({
+        name, total_value: { value: name === 'reach' ? 100 : 250 },
+      })) });
+    },
+  });
+  const report = await readInstagramAccountSummary(client, '1234', new Date('2026-12-11T02:00:00Z'));
+  assert.equal(report.currentFollowers, 800);
+  assert.deepEqual(report.periods.map(period => [
+    period.days, period.start, period.end, period.metrics.views, period.metrics.reach, period.netFollowers,
+  ]), [
+    [7, '2026-12-03', '2026-12-09', 250, 100, 8],
+    [30, '2026-11-10', '2026-12-09', 250, 100, 8],
+    [90, '2026-09-11', '2026-12-09', 1000, null, 32],
+  ]);
+
+  const windows = requests.filter(url => url.searchParams.get('metric')?.startsWith('views')).map(url => ({
+    since: Number(url.searchParams.get('since')),
+    until: Number(url.searchParams.get('until')),
+  }));
+  // The middle month crosses the fall clock change and needs two requests.
+  assert.equal(windows.length, 5);
+  assert.ok(windows.every(window => window.until - window.since < 30 * 86400));
+  const quarter = windows.slice(1).sort((left, right) => left.since - right.since);
+  assert.ok(quarter.slice(1).every((window, index) => window.since === quarter[index].until + 1));
+});
+
+test('does not mistake missing follower data for zero or show a partial long-range total', async () => {
+  const client = createInstagramInsightsClient({
+    accessToken: 'placeholder-token',
+    version: 'v27.0',
+    fetchResponse: async input => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/1234')) return Response.json({ id: '1234', username: 'example' });
+      const metric = url.searchParams.get('metric');
+      if (metric === 'follows_and_unfollows') {
+        const since = Number(url.searchParams.get('since'));
+        if (since < Date.parse('2026-11-01T00:00:00Z') / 1000) return Response.json({ data: [] });
+        return Response.json({ data: [{
+          name: metric,
+          total_value: { value: 0 },
+        }] });
+      }
+      return Response.json({ data: [{ name: 'views', total_value: { value: 12 } }] });
+    },
+  });
+  const report = await readInstagramAccountSummary(client, '1234', new Date('2026-12-11T02:00:00Z'));
+  assert.equal(report.currentFollowers, null);
+  assert.equal(report.periods[0].netFollowers, 0);
+  assert.equal(report.periods[2].netFollowers, null);
+  assert.equal(report.periods[2].metrics.views, 48);
 });

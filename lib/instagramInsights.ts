@@ -35,6 +35,27 @@ const metricResponseSchema = z.object({
     total_value: z.object({ value: count.nullish() }).optional(),
   })),
 });
+const accountMetricResponseSchema = z.object({
+  data: z.array(z.object({
+    name: z.string(),
+    total_value: z.object({
+      value: count.nullish(),
+      breakdowns: z.array(z.object({
+        dimension_keys: z.array(z.string()),
+        results: z.array(z.object({
+          dimension_values: z.array(z.string()),
+          value: count,
+        })),
+      })).optional(),
+    }).optional(),
+  })),
+});
+
+export const instagramAdditiveMetrics = ['views', 'total_interactions', 'likes', 'comments', 'shares', 'saves'] as const;
+export const instagramUniqueMetrics = ['reach', 'accounts_engaged'] as const;
+export type InstagramAccountMetric = typeof instagramAdditiveMetrics[number] | typeof instagramUniqueMetrics[number];
+type AccountWindow = { since: number; until: number };
+
 const graphErrorSchema = z.object({
   error: z.object({ code: z.number().int().optional() }),
 });
@@ -110,6 +131,41 @@ export function createInstagramInsightsClient({
     return get(instagramId.parse(accountId), { fields: 'id,username,followers_count' }, accountSchema);
   }
 
+  function readAccountInsight(accountId: string, range: AccountWindow, metric: string, breakdown?: string) {
+    return get(`${instagramId.parse(accountId)}/insights`, {
+      metric,
+      metric_type: 'total_value',
+      period: 'day',
+      since: String(range.since),
+      until: String(range.until),
+      ...(breakdown ? { breakdown } : {}),
+    }, accountMetricResponseSchema);
+  }
+
+  async function readAccountMetrics(accountId: string, range: AccountWindow, includeUnique: boolean) {
+    const metrics = includeUnique ? [...instagramAdditiveMetrics, ...instagramUniqueMetrics] : instagramAdditiveMetrics;
+    const { data } = await readAccountInsight(accountId, range, metrics.join(','));
+    return Object.fromEntries(metrics.map(name => [
+      name,
+      data.find(item => item.name === name)?.total_value?.value ?? null,
+    ])) as Partial<Record<InstagramAccountMetric, number | null>>;
+  }
+
+  async function readFollowerChanges(accountId: string, range: AccountWindow) {
+    const { data } = await readAccountInsight(accountId, range, 'follows_and_unfollows', 'follow_type');
+    const total = data.find(item => item.name === 'follows_and_unfollows')?.total_value;
+    const breakdown = total?.breakdowns?.find(item => item.dimension_keys.includes('follow_type'));
+    const typeIndex = breakdown?.dimension_keys.indexOf('follow_type') ?? -1;
+    const bucket = (label: string) => breakdown?.results.find(item => item.dimension_values[typeIndex]?.toUpperCase() === label)?.value;
+    const follows = bucket('FOLLOWER');
+    const unfollows = bucket('NON_FOLLOWER');
+    // An omitted bucket is zero only when Meta's total accounts for all returned activity.
+    return {
+      follows: follows ?? (total?.value === (unfollows ?? 0) ? 0 : null),
+      unfollows: unfollows ?? (total?.value === (follows ?? 0) ? 0 : null),
+    };
+  }
+
   async function readPosts(accountId: string, after?: string) {
     const page = await get(`${instagramId.parse(accountId)}/media`, {
       fields: 'id,permalink,timestamp,media_type,media_product_type,caption',
@@ -158,5 +214,5 @@ export function createInstagramInsightsClient({
     };
   }
 
-  return { readAssignedAccounts, readAccount, readPosts, readPostMetrics };
+  return { readAssignedAccounts, readAccount, readAccountMetrics, readFollowerChanges, readPosts, readPostMetrics };
 }

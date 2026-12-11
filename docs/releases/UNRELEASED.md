@@ -4,6 +4,8 @@
 
 Echo administrators can switch between Echo Spirits, The Bar, and On the Vine in **Analytics → Instagram Insights** in Neat TST. Each account shows its own recent feed posts and Reels and indicates when its Meta connection is pending. The page fetches Meta Insights on demand and identifies the retrieval time. Missing fields display as unavailable. Instagram provides the per-post follower breakdown in its own post Insights. The TST deployment uses the server-side `INSTAGRAM_INSIGHTS_ACCESS_TOKEN` secret and the account-specific Meta grant. This pilot has no scheduler, historical storage, or publishing controls.
 
+The account summary compares the last 7, 30, and 90 complete Instagram reporting days. Meta supplies account-level views and interactions, current followers, follows, unfollows, and net follower change on demand. Ninety-day unique reach and engaged accounts remain unavailable because separate request windows can overlap in audience.
+
 ## Stock availability in Retail Intelligence — December 9, 2026
 
 Dead Inventory requires 45 verified in-stock days without a sale. A confirmed stockout restarts the count and days with missing or unreconciled data do not count. The Recently restocked filter and each store's Intelligence tab show how many verified selling days have elapsed. The next intelligence refresh updates saved recommendations and fit scores using the existing stock and sales records.
