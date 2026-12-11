@@ -1,5 +1,9 @@
 # Unreleased
 
+## Retail Intelligence sales-risk thresholds and filter groups — December 11, 2026
+
+At Risk covers 30–59 verified in-stock days without a sale. Dead Inventory starts at 60. Both use the same stock, sales coverage and reset rules. Filters group inventory, slow sales and store opportunities alongside All actions. Saved recommendations update through the existing Retail Intelligence refresh.
+
 ## Facebook Page analytics pilot — December 11, 2026
 
 Echo administrators can switch between Instagram and Facebook in Social Media Analytics. Facebook shows 7-, 30-, and 90-day content views and reactions with reported-day coverage, current follower count, and lifetime metrics for recent Page posts. The server reads the selected Page using a dedicated read-only Page token kept in `FACEBOOK_INSIGHTS_PAGES`. Enabled in TST for verification. No migration is required.
