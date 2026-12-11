@@ -1,5 +1,9 @@
 # Unreleased
 
+## Facebook Page analytics pilot — December 11, 2026
+
+Echo administrators can switch between Instagram and Facebook in Social Media Analytics. Facebook shows 7-, 30-, and 90-day content views and reactions with reported-day coverage, current follower count, and lifetime metrics for recent Page posts. The server reads the selected Page using a dedicated read-only Page token kept in `FACEBOOK_INSIGHTS_PAGES`. Enabled in TST for verification. No migration is required.
+
 ## Retail replenishment alerts — December 11, 2026
 
 Retail Intelligence shows **Restock** when a product with bottles still on hand has been below the store’s reported minimum for 10 consecutive days. **Out of stock** requires 10 consecutive days at zero. Both require at least one verified case of the same product in the store’s assigned GPT or GRN warehouse. The same rule applies in All actions and to the linked Out of stock dashboard count. No migration or manual refresh is required.
