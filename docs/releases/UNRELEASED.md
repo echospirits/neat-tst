@@ -2,7 +2,7 @@
 
 ## Instagram Insights pilot — December 11, 2026
 
-Echo administrators can open **Analytics → Instagram Insights** in Neat TST to view the latest lifetime metrics on recent feed posts and Reels from `@echospirits`. The page fetches Meta Insights on demand and identifies the retrieval time. Missing fields display as unavailable. Instagram provides the per-post follower breakdown in its own post Insights. The TST deployment uses the server-side `INSTAGRAM_INSIGHTS_ACCESS_TOKEN` secret and the account-specific Meta grant. This pilot has no scheduler, historical storage, or publishing controls.
+Echo administrators can switch between Echo Spirits, The Bar, and On the Vine in **Analytics → Instagram Insights** in Neat TST. Each account shows its own recent feed posts and Reels and indicates when its Meta connection is pending. The page fetches Meta Insights on demand and identifies the retrieval time. Missing fields display as unavailable. Instagram provides the per-post follower breakdown in its own post Insights. The TST deployment uses the server-side `INSTAGRAM_INSIGHTS_ACCESS_TOKEN` secret and the account-specific Meta grant. This pilot has no scheduler, historical storage, or publishing controls.
 
 ## Stock availability in Retail Intelligence — December 9, 2026
 

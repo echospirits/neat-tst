@@ -19,8 +19,18 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const metadata = buildPageMetadata('Instagram Insights');
 
-const account = { id: '17841404391820455', handle: 'echospirits' };
+const pilotAccounts = [
+  { handle: 'echospirits', label: 'Echo Spirits' },
+  { handle: 'thebaratechospirits', label: 'The Bar' },
+  { handle: 'echospiritsonthevine', label: 'On the Vine' },
+] as const;
 const pagePath = '/analytics/instagram';
+
+function insightsHref(handle: string, post?: string | null) {
+  const query = new URLSearchParams({ account: handle });
+  if (post) query.set('post', post);
+  return `${pagePath}?${query}`;
+}
 const numbers = new Intl.NumberFormat('en-US');
 const metricLabels = {
   views: 'Views',
@@ -50,15 +60,16 @@ function connectionMessage(error: unknown) {
 export default async function InstagramInsightsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ post?: string | string[] }>;
+  searchParams: Promise<{ account?: string | string[]; post?: string | string[] }>;
 }) {
   if (getAppEnvironment() === 'production') notFound();
   await requireEchoAdminSession();
 
   const accessToken = process.env.INSTAGRAM_INSIGHTS_ACCESS_TOKEN?.trim();
-  const query = (await searchParams).post;
-  const postKey = typeof query === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(query) ? query : null;
-  const refreshHref = postKey ? `${pagePath}?post=${postKey}` : pagePath;
+  const query = await searchParams;
+  const account = pilotAccounts.find(candidate => candidate.handle === query.account) ?? pilotAccounts[0];
+  const postKey = typeof query.post === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(query.post) ? query.post : null;
+  const refreshHref = insightsHref(account.handle, postKey);
 
   async function loadPosts() {
     if (!accessToken) return { state: 'unconfigured' } as const;
@@ -69,11 +80,10 @@ export default async function InstagramInsightsPage({
         version: process.env.INSTAGRAM_INSIGHTS_API_VERSION ?? 'v27.0',
       });
       const accounts = await client.readAssignedAccounts();
-      if (!accounts.some(candidate => candidate.id === account.id && candidate.username.toLowerCase() === account.handle)) {
-        return { state: 'unassigned' } as const;
-      }
+      const assigned = accounts.find(candidate => candidate.username.toLowerCase() === account.handle);
+      if (!assigned) return { state: 'unassigned' } as const;
 
-      const { posts: rawPosts } = await client.readPosts(account.id);
+      const { posts: rawPosts } = await client.readPosts(assigned.id);
       const posts = rawPosts.filter(post => instagramPostSupportsInsights(post) && instagramPostKey(post.permalink))
         .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
       const selected = postKey ? posts.find(post => instagramPostKey(post.permalink) === postKey) : posts[0];
@@ -98,10 +108,22 @@ export default async function InstagramInsightsPage({
       meta={<span>@{account.handle}</span>}
       actions={data.state !== 'unconfigured' ? <a className="button secondary" href={refreshHref}>Refresh metrics</a> : undefined}
     />
+    <nav className="instagram-account-picker" aria-label="Instagram accounts">
+      {pilotAccounts.map(candidate => <Link
+        key={candidate.handle}
+        href={insightsHref(candidate.handle)}
+        aria-current={candidate.handle === account.handle ? 'page' : undefined}
+        prefetch={false}
+      >
+        {candidate.label}
+      </Link>)}
+    </nav>
     {data.state === 'unconfigured' ? <section className="card">
       <EmptyState title="Instagram is ready to connect" description="Add the read-only Meta credential to Neat’s test environment to load live posts." />
     </section> : null}
-    {data.state === 'unassigned' ? <p className="notice" role="alert">The Meta credential does not include @{account.handle}. Reconnect that account in Echo Social Insights.</p> : null}
+    {data.state === 'unassigned' ? <section className="card">
+      <EmptyState title="Instagram account pending" description={`Finish connecting @${account.handle} in Echo Social Insights to load its posts.`} />
+    </section> : null}
     {data.state === 'error' ? <p className="notice" role="alert">{data.message}</p> : null}
     {data.state === 'ready' ? <>
       {data.selected ? <section className="card workspace-section">
@@ -120,7 +142,7 @@ export default async function InstagramInsightsPage({
               </div>;
             })}
           </dl>
-          <p className="muted">Lifetime totals · Retrieved {formatEasternDateTime(data.observedAt)} ET</p>
+          <p className="muted">Lifetime totals · Retrieved {formatEasternDateTime(data.observedAt)}</p>
         </> : <p className="notice" role="alert">{data.metricError}</p>}
         <p className="muted">View the follower and non-follower split in Instagram’s post Insights.</p>
       </section> : <section className="card">
@@ -134,7 +156,7 @@ export default async function InstagramInsightsPage({
         <ul className="instagram-post-list" aria-label="Recent Instagram posts">
           {data.posts.map(post => <li key={post.id}>
             <Link
-              href={`${pagePath}?post=${instagramPostKey(post.permalink)}`}
+              href={insightsHref(account.handle, instagramPostKey(post.permalink))}
               aria-current={post.id === data.selected?.id ? 'page' : undefined}
               prefetch={false}
             >

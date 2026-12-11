@@ -1,3 +1,25 @@
+.instagram-account-picker {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin-bottom: 16px;
+}
+
+.instagram-account-picker a {
+  align-items: center;
+  border-bottom: 2px solid transparent;
+  display: inline-flex;
+  min-height: 44px;
+  padding: 4px 8px;
+}
+
+.instagram-account-picker a[aria-current="page"] {
+  border-bottom-color: currentColor;
+  font-weight: 650;
+  text-decoration: none;
+}
+
 .instagram-insights .analytics-kpi dd { margin: 0; }
 
 .instagram-post-list {
