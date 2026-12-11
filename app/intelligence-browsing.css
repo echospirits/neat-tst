@@ -119,7 +119,7 @@
   .retail-filter-group { grid-column: span 2; padding-inline-start: 8px; }
   .retail-filter-group[data-filter-group="inventory"] { grid-column: span 3; }
   .retail-filter-group[data-filter-group="sales"] { border-inline-start: 0; padding-inline-start: 0; }
-  .retail-filter-links { column-gap: 8px; }
+  .retail-filter-links { column-gap: 4px; }
 }
 @media (max-width: 360px) {
   .retail-opportunity-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
