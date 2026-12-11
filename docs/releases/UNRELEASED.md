@@ -1,5 +1,9 @@
 # Unreleased
 
+## Retail replenishment alerts — December 11, 2026
+
+Retail Intelligence shows **Restock** when a product with bottles still on hand has been below the store’s reported minimum for 10 consecutive days. **Out of stock** requires 10 consecutive days at zero. Both require at least one verified case of the same product in the store’s assigned GPT or GRN warehouse. The same rule applies in All actions and to the linked Out of stock dashboard count. No migration or manual refresh is required.
+
 ## Analytics dashboard and report navigation — December 11, 2026
 
 Analytics now has a visible Social Media Analytics destination for Echo administrators. Sales, Account Performance, Activity & Effectiveness, Relationship execution, and Production Forecasting use shared KPI cards and charts driven by their existing data, alongside their detailed tables and CSV exports. Missing coverage stays visible, and the design adapts to mobile.
