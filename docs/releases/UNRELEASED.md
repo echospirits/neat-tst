@@ -4,7 +4,7 @@
 
 Echo administrators can switch between Echo Spirits, The Bar, and On the Vine in **Analytics → Instagram Insights** in Neat TST. Each account shows its own recent feed posts and Reels and indicates when its Meta connection is pending. The page fetches Meta Insights on demand and identifies the retrieval time. Missing fields display as unavailable. Instagram provides the per-post follower breakdown in its own post Insights. The TST deployment uses the server-side `INSTAGRAM_INSIGHTS_ACCESS_TOKEN` secret and the account-specific Meta grant. This pilot has no scheduler, historical storage, or publishing controls.
 
-The account summary compares the last 7, 30, and 90 complete Instagram reporting days. Meta supplies account-level views and interactions, current followers, follows, unfollows, and net follower change on demand. Ninety-day unique reach and engaged accounts remain unavailable because separate request windows can overlap in audience.
+The account dashboard opens with headline metrics, an activity chart with exact interval values, and a follower breakdown. Select 7, 30, or 90 complete Instagram reporting days or open the comparison table to see all three together. Meta supplies account-level views and interactions, current followers, follows, unfollows, and net follower change on demand. Ninety-day unique reach and engaged accounts remain unavailable because separate request windows can overlap in audience.
 
 ## Stock availability in Retail Intelligence — December 9, 2026
 

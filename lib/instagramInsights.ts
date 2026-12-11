@@ -151,6 +151,14 @@ export function createInstagramInsightsClient({
     ])) as Partial<Record<InstagramAccountMetric, number | null>>;
   }
 
+  async function readAccountActivity(accountId: string, range: AccountWindow) {
+    const { data } = await readAccountInsight(accountId, range, 'views,total_interactions');
+    return {
+      views: data.find(item => item.name === 'views')?.total_value?.value ?? null,
+      interactions: data.find(item => item.name === 'total_interactions')?.total_value?.value ?? null,
+    };
+  }
+
   async function readFollowerChanges(accountId: string, range: AccountWindow) {
     const { data } = await readAccountInsight(accountId, range, 'follows_and_unfollows', 'follow_type');
     const total = data.find(item => item.name === 'follows_and_unfollows')?.total_value;
@@ -214,5 +222,5 @@ export function createInstagramInsightsClient({
     };
   }
 
-  return { readAssignedAccounts, readAccount, readAccountMetrics, readFollowerChanges, readPosts, readPostMetrics };
+  return { readAssignedAccounts, readAccount, readAccountMetrics, readAccountActivity, readFollowerChanges, readPosts, readPostMetrics };
 }

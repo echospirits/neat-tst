@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readInstagramAccountSummary } from '../lib/instagramAccountSummary';
+import { readInstagramAccountSummary, readInstagramActivity } from '../lib/instagramAccountSummary';
 import { createInstagramInsightsClient, instagramPostKey } from '../lib/instagramInsights';
 
 const carousel = {
@@ -164,4 +164,32 @@ test('does not mistake missing follower data for zero or show a partial long-ran
   assert.equal(report.periods[0].netFollowers, 0);
   assert.equal(report.periods[2].netFollowers, null);
   assert.equal(report.periods[2].metrics.views, 48);
+});
+
+test('plots complete non-overlapping activity intervals and preserves unavailable values', async () => {
+  const windows: Array<{ since: number; until: number }> = [];
+  const client = createInstagramInsightsClient({
+    accessToken: 'placeholder-token',
+    version: 'v27.0',
+    fetchResponse: async input => {
+      const url = new URL(String(input));
+      assert.equal(url.searchParams.get('metric'), 'views,total_interactions');
+      windows.push({
+        since: Number(url.searchParams.get('since')),
+        until: Number(url.searchParams.get('until')),
+      });
+      if (windows.length === 2) return Response.json({ error: { code: 1 } }, { status: 500 });
+      return Response.json({ data: [
+        { name: 'views', total_value: { value: 100 } },
+        { name: 'total_interactions', total_value: { value: 0 } },
+      ] });
+    },
+  });
+  const values = await readInstagramActivity(client, '1234', 90, new Date('2026-12-11T02:00:00Z'));
+  assert.equal(values.length, 7);
+  assert.equal(values.reduce((days, interval) => days + interval.days, 0), 90);
+  assert.deepEqual(values[0], { start: '2026-09-11', end: '2026-09-16', days: 6, views: 100, interactions: 0 });
+  assert.equal(values[1].views, null);
+  assert.equal(values.at(-1)?.end, '2026-12-09');
+  assert.ok(windows.slice(1).every((window, index) => window.since === windows[index].until + 1));
 });

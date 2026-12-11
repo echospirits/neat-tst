@@ -7,7 +7,12 @@ import { getAppEnvironment } from '../../../lib/appEnvironment';
 import { buildPageMetadata } from '../../../lib/appBrand';
 import { requireEchoAdminSession } from '../../../lib/auth';
 import { formatEasternDate, formatEasternDateTime } from '../../../lib/dateTime';
-import { readInstagramAccountSummary } from '../../../lib/instagramAccountSummary';
+import {
+  instagramReportingPeriods,
+  readInstagramAccountSummary,
+  readInstagramActivity,
+  type InstagramReportingPeriod,
+} from '../../../lib/instagramAccountSummary';
 import {
   createInstagramInsightsClient,
   InstagramInsightsError,
@@ -29,8 +34,8 @@ const pilotAccounts = [
 ] as const;
 const pagePath = '/analytics/instagram';
 
-function insightsHref(handle: string, post?: string | null) {
-  const query = new URLSearchParams({ account: handle });
+function insightsHref(handle: string, range: InstagramReportingPeriod, post?: string | null) {
+  const query = new URLSearchParams({ account: handle, range: String(range) });
   if (post) query.set('post', post);
   return `${pagePath}?${query}`;
 }
@@ -63,7 +68,7 @@ function connectionMessage(error: unknown) {
 export default async function InstagramInsightsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ account?: string | string[]; post?: string | string[] }>;
+  searchParams: Promise<{ account?: string | string[]; post?: string | string[]; range?: string | string[] }>;
 }) {
   if (getAppEnvironment() === 'production') notFound();
   await requireEchoAdminSession();
@@ -72,7 +77,8 @@ export default async function InstagramInsightsPage({
   const query = await searchParams;
   const account = pilotAccounts.find(candidate => candidate.handle === query.account) ?? pilotAccounts[0];
   const postKey = typeof query.post === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(query.post) ? query.post : null;
-  const refreshHref = insightsHref(account.handle, postKey);
+  const range = instagramReportingPeriods.find(period => String(period) === query.range) ?? 30;
+  const refreshHref = insightsHref(account.handle, range, postKey);
 
   async function loadPosts() {
     if (!accessToken) return { state: 'unconfigured' } as const;
@@ -86,18 +92,20 @@ export default async function InstagramInsightsPage({
       const assigned = accounts.find(candidate => candidate.username.toLowerCase() === account.handle);
       if (!assigned) return { state: 'unassigned' } as const;
 
-      const summary = readInstagramAccountSummary(client, assigned.id);
+      const observedAt = new Date();
+      const summary = readInstagramAccountSummary(client, assigned.id, observedAt);
+      const activity = readInstagramActivity(client, assigned.id, range, observedAt);
       const feed = await client.readPosts(assigned.id).catch(() => null);
       const posts = (feed?.posts ?? []).filter(post => instagramPostSupportsInsights(post) && instagramPostKey(post.permalink))
         .sort((left, right) => Date.parse(right.timestamp) - Date.parse(left.timestamp));
       const selected = postKey ? posts.find(post => instagramPostKey(post.permalink) === postKey) : posts[0];
-      if (!selected) return { state: 'ready', summary, posts, selected: null, postsUnavailable: !feed } as const;
+      if (!selected) return { state: 'ready', summary, activity, posts, selected: null, postsUnavailable: !feed } as const;
 
       try {
         const metrics = await client.readPostMetrics(selected);
-        return { state: 'ready', summary, posts, selected, metrics, observedAt: new Date() } as const;
+        return { state: 'ready', summary, activity, posts, selected, metrics, observedAt: new Date() } as const;
       } catch (error) {
-        return { state: 'ready', summary, posts, selected, metricError: connectionMessage(error) } as const;
+        return { state: 'ready', summary, activity, posts, selected, metricError: connectionMessage(error) } as const;
       }
     } catch (error) {
       return { state: 'error', message: connectionMessage(error) } as const;
@@ -115,7 +123,7 @@ export default async function InstagramInsightsPage({
     <nav className="instagram-account-picker" aria-label="Instagram accounts">
       {pilotAccounts.map(candidate => <Link
         key={candidate.handle}
-        href={insightsHref(candidate.handle)}
+        href={insightsHref(candidate.handle, range)}
         aria-current={candidate.handle === account.handle ? 'page' : undefined}
         prefetch={false}
       >
@@ -131,7 +139,14 @@ export default async function InstagramInsightsPage({
     {data.state === 'error' ? <p className="notice" role="alert">{data.message}</p> : null}
     {data.state === 'ready' ? <>
       <Suspense fallback={<section className="card workspace-section"><p role="status">Loading account totals…</p></section>}>
-        <InstagramSummary load={data.summary} />
+        <InstagramSummary
+          load={data.summary}
+          activity={data.activity}
+          range={range}
+          rangeLinks={instagramReportingPeriods.map(period => ({
+            period, href: insightsHref(account.handle, period, postKey),
+          }))}
+        />
       </Suspense>
       {data.selected ? <section className="card workspace-section">
         <SectionHeading
@@ -163,7 +178,7 @@ export default async function InstagramInsightsPage({
         <ul className="instagram-post-list" aria-label="Recent Instagram posts">
           {data.posts.map(post => <li key={post.id}>
             <Link
-              href={insightsHref(account.handle, instagramPostKey(post.permalink))}
+              href={insightsHref(account.handle, range, instagramPostKey(post.permalink))}
               aria-current={post.id === data.selected?.id ? 'page' : undefined}
               prefetch={false}
             >

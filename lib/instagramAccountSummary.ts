@@ -33,7 +33,7 @@ function windowsForReport(now: Date) {
   const month = bounded(30, 0);
   const earlier = [...bounded(60, 30), ...bounded(90, 60)];
   const end = day(1);
-  return { day, end, week, month, earlier };
+  return { day, end, week, month, earlier, window };
 }
 
 export async function readInstagramAccountSummary(client: InsightsClient, accountId: string, now = new Date()) {
@@ -90,3 +90,34 @@ export async function readInstagramAccountSummary(client: InsightsClient, accoun
 }
 
 export type InstagramAccountSummary = Awaited<ReturnType<typeof readInstagramAccountSummary>>;
+
+
+export const instagramReportingPeriods = [7, 30, 90] as const;
+export type InstagramReportingPeriod = typeof instagramReportingPeriods[number];
+export type InstagramActivityPoint = {
+  start: string;
+  end: string;
+  days: number;
+  views: number | null;
+  interactions: number | null;
+};
+
+export async function readInstagramActivity(
+  client: Pick<ReturnType<typeof createInstagramInsightsClient>, 'readAccountActivity'>,
+  accountId: string,
+  period: InstagramReportingPeriod,
+  now = new Date(),
+): Promise<InstagramActivityPoint[]> {
+  const { day, window } = windowsForReport(now);
+  const interval = period === 7 ? 1 : period === 30 ? 7 : 14;
+  const count = Math.ceil(period / interval);
+
+  return Promise.all(Array.from({ length: count }, async (_, index) => {
+    const newer = (count - index - 1) * interval;
+    const older = Math.min(period, newer + interval);
+    const activity = await client.readAccountActivity(accountId, window(older, newer)).catch(() => ({
+      views: null, interactions: null,
+    }));
+    return { start: day(older), end: day(newer + 1), days: older - newer, ...activity };
+  }));
+}
