@@ -2,8 +2,6 @@ import '../analytics.css';
 import './instagram.css';
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
-import { getAppEnvironment } from '../../../lib/appEnvironment';
 import { buildPageMetadata } from '../../../lib/appBrand';
 import { requireEchoAdminSession } from '../../../lib/auth';
 import { formatEasternDate, formatEasternDateTime } from '../../../lib/dateTime';
@@ -25,7 +23,7 @@ import { InstagramSummary } from './InstagramSummary';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
-export const metadata = buildPageMetadata('Instagram Insights');
+export const metadata = buildPageMetadata('Social Media Analytics');
 
 const pilotAccounts = [
   { handle: 'echospirits', label: 'Echo Spirits' },
@@ -62,7 +60,7 @@ function connectionMessage(error: unknown) {
   if (error instanceof InstagramInsightsError && error.code === 190) {
     return 'The Instagram connection has expired or been revoked. Replace the read-only Meta credential to reconnect.';
   }
-  return 'Instagram Insights could not be retrieved. Try refreshing in a moment.';
+  return 'Social Media Analytics could not be retrieved. Try refreshing in a moment.';
 }
 
 export default async function InstagramInsightsPage({
@@ -70,7 +68,6 @@ export default async function InstagramInsightsPage({
 }: {
   searchParams: Promise<{ account?: string | string[]; post?: string | string[]; range?: string | string[] }>;
 }) {
-  if (getAppEnvironment() === 'production') notFound();
   await requireEchoAdminSession();
 
   const accessToken = process.env.INSTAGRAM_INSIGHTS_ACCESS_TOKEN?.trim();
@@ -113,10 +110,10 @@ export default async function InstagramInsightsPage({
   }
 
   const data = await loadPosts();
-  return <div className="instagram-insights">
-    <Link href="/analytics">← Analytics</Link>
+  return <div className="analytics-workspace instagram-insights">
+    <Link className="analytics-back" href="/analytics">← Analytics</Link>
     <PageHeader
-      title="Instagram Insights"
+      title="Social Media Analytics"
       meta={<span>@{account.handle}</span>}
       actions={data.state !== 'unconfigured' ? <a className="button secondary" href={refreshHref}>Refresh metrics</a> : undefined}
     />
@@ -131,7 +128,7 @@ export default async function InstagramInsightsPage({
       </Link>)}
     </nav>
     {data.state === 'unconfigured' ? <section className="card">
-      <EmptyState title="Instagram is ready to connect" description="Add the read-only Meta credential to Neat’s test environment to load live posts." />
+      <EmptyState title="Instagram is ready to connect" description="Add the read-only Meta credential to this Neat environment to load live posts." />
     </section> : null}
     {data.state === 'unassigned' ? <section className="card">
       <EmptyState title="Instagram account pending" description={`Finish connecting @${account.handle} in Echo Social Insights to load its posts.`} />

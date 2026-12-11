@@ -1,5 +1,9 @@
 # Unreleased
 
+## Analytics dashboard and report navigation — December 11, 2026
+
+Analytics now has a visible Social Media Analytics destination for Echo administrators. Sales, Account Performance, Activity & Effectiveness, Relationship execution, and Production Forecasting use shared KPI cards and charts driven by their existing data, alongside their detailed tables and CSV exports. Missing coverage stays visible, and the design adapts to mobile.
+
 ## Instagram Insights pilot — December 11, 2026
 
 Echo administrators can switch between Echo Spirits, The Bar, and On the Vine in **Analytics → Instagram Insights** in Neat TST. Each account shows its own recent feed posts and Reels and indicates when its Meta connection is pending. The page fetches Meta Insights on demand and identifies the retrieval time. Missing fields display as unavailable. Instagram provides the per-post follower breakdown in its own post Insights. The TST deployment uses the server-side `INSTAGRAM_INSIGHTS_ACCESS_TOKEN` secret and the account-specific Meta grant. This pilot has no scheduler, historical storage, or publishing controls.
