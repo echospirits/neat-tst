@@ -1,5 +1,9 @@
 # Unreleased
 
+## Spirits calculators — December 14, 2026
+
+Production → Calculators adds eleven browser-based tools for proofing by weight or volume, target batches, mingling, temperature correction, fermentation ABV, proof gallons, gauging, volume conversion and bottling. Mobile access is under More → Production. The [operator guide and DX5 reference checks](../spirits-calculators.md) describe assumptions, rounding and verification limits. Calculators use existing core CRM access for active non-taster users. Entries stay in memory while switching tools. No batch records, inventory writes, third-party connection, migration, dependency change, configuration or new feature flag. TST only.
+
 ## Transient wholesale directory entries — December 14, 2026
 
 Neat now ignores OHLQ directory rows marked “transient” in the name or ownership field when checking a buyer’s address. A seller’s address can no longer block a valid permit match or confirm an unrelated location. The sales remain eligible for both tracked and all-spirits totals. Exact saved permits, the unique first-location rule, higher-suffix checks and the 30-day window are unchanged. No migration, historical rewrite, configuration or dependency change.

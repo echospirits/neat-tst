@@ -20,6 +20,7 @@ export const navigationItems: NavigationItem[] = [
   { key: 'worklist', href: '/alerts', label: 'Worklist', mobileLabel: 'Work', section: 'work', mobileOrder: 2 },
   { key: 'tastings', href: '/tastings', label: 'Tastings', section: 'work', moreOrder: 0.5, featureKey: 'TASTING_MANAGEMENT' },
   { key: 'production-supplies', href: '/production-supplies', label: 'Supplies', section: 'production', moreOrder: 0.6, featureKey: 'PRODUCTION_SUPPLIES' },
+  { key: 'production-calculators', href: '/production-calculators', label: 'Calculators', section: 'production', moreOrder: 0.7, featureKey: 'CORE_CRM' },
   { key: 'opportunities', href: '/opportunities', label: 'Restaurant Opportunities', section: 'intelligence', featureKey: 'WHOLESALE_OPPORTUNITIES' },
   { key: 'agency-intelligence', href: '/agency-focus', label: 'Retail Intelligence', section: 'intelligence', featureKey: 'AGENCY_INTELLIGENCE' },
   { key: 'visits', href: '/visits', label: 'Visit History', mobileLabel: 'Visits', section: 'work', mobileOrder: 4 },

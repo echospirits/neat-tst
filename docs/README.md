@@ -82,6 +82,7 @@ Social Publishing was canceled by the owner on November 17, 2026. Its runtime an
 
 ## CRM operator guides
 
+- [Spirits calculators and reference examples](spirits-calculators.md)
 - [Integration setup and Communications retirement](engineering/integration-setup.md)
 - [CRM migration runbook](engineering/crm-migration-runbook.md)
 - [CRM security review](engineering/crm-security-review.md)
