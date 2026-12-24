@@ -1,5 +1,9 @@
 # Unreleased
 
+## Experiences in Echo Analytics — December 23, 2026
+
+Echo organization administrators with Analytics can compare completed tours and public BYOB sessions, see private BYOB revenue separately, check the next 30 days and review schedule and Toast coverage. The TST pilot uses a dated aggregate of ticket data and guide matches. Guide sales await live verification. The additive `20261223235000_echo_experiences_snapshot` migration stores a single Echo summary. The secure refresh route is disabled in TST. A future release requires the experience sync flags, read-only Sheets connection, validated employee mapping and existing Eventbrite and Toast settings in the [operator guide](../product/experiences.md). No change to guide signups, Board reports, production configuration or dependencies.
+
 ## Spirits calculators — December 14, 2026
 
 Production → Calculators adds eleven browser-based tools for proofing by weight or volume, target batches, mingling, temperature correction, fermentation ABV, proof gallons, gauging, volume conversion and bottling. Mobile access is under More → Production. The [operator guide and DX5 reference checks](../spirits-calculators.md) describe assumptions, rounding and verification limits. Calculators use existing core CRM access for active non-taster users. Entries stay in memory while switching tools. No batch records, inventory writes, third-party connection, migration, dependency change, configuration or new feature flag. TST only.

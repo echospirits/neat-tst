@@ -19,6 +19,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const { organizationId, organization } = await requireFeatureForUser(user, 'ANALYTICS');
   const query = await searchParams;
   const social = hasEchoAccess(user) && isAdminRole(user.role);
+  const experiences = hasEchoAccess(user) && user.role === 'ADMIN' ? 'available' : undefined;
   const forecasting = await hasFeature(organizationId, 'PRODUCTION_FORECASTING');
   let filters;
   try {
@@ -26,7 +27,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   } catch {
     return <div className="analytics-workspace">
       <PageHeader title="Analytics" />
-      <AnalyticsNavigation social={social} forecasting={forecasting} />
+      <AnalyticsNavigation social={social} forecasting={forecasting} experiences={experiences} />
       <section className="card">
         <p role="alert">Choose valid dates in order, no later than today, spanning at most 366 days.</p>
         <form action="/analytics" method="get" className="analytics-filter-grid">
@@ -45,7 +46,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   const result = await getAnalytics(organizationId, filters);
   return <div className="analytics-workspace">
     <PageHeader title="Analytics" />
-    <AnalyticsNavigation filters={filters} social={social} forecasting={forecasting} />
+    <AnalyticsNavigation filters={filters} social={social} forecasting={forecasting} experiences={experiences} />
     <AnalyticsView result={result} filters={filters} />
     <RelationshipReport organizationId={organizationId} start={filters.start} end={filters.end} />
   </div>;

@@ -7,7 +7,8 @@ const views = [
   { id: 'activity', label: 'Activity & Effectiveness' },
 ];
 
-export function AnalyticsNavigation({ filters, social, forecasting }: {
+export function AnalyticsNavigation({ filters, social, forecasting, experiences }: {
+  experiences?: 'available' | 'current';
   filters?: Filters;
   social: boolean;
   forecasting: boolean;
@@ -17,6 +18,7 @@ export function AnalyticsNavigation({ filters, social, forecasting }: {
       href={filters ? analyticsHref(filters, { view: view.id, page: 1 }) : `/analytics?view=${view.id}`}
       aria-current={filters?.view === view.id ? 'page' : undefined}
     >{view.label}</Link>)}
+    {experiences ? <Link href="/analytics/experiences" aria-current={experiences==='current'?'page':undefined} prefetch={false}>Experiences</Link> : null}
     {social ? <Link href="/analytics/instagram" prefetch={false}>Social Media Analytics</Link> : null}
     {forecasting ? <Link href="/analytics/production">Production Forecasting</Link> : null}
   </nav>;

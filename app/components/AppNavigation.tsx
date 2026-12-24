@@ -151,6 +151,7 @@ const getBreadcrumbs = (pathname: string): BreadcrumbItem[] => {
   const routeMap: Array<{ prefix: string; crumbs: BreadcrumbItem[] }> = [
     { prefix: '/production-supplies', crumbs: [{ href: '/production-supplies', label: 'Production Supplies' }] },
     { prefix: '/production-calculators', crumbs: [{ href: '/production-calculators', label: 'Spirits calculators' }] },
+    { prefix: '/analytics/experiences', crumbs: [{ href: '/analytics', label: 'Analytics' }, { href: '/analytics/experiences', label: 'Experiences' }] },
     { prefix: '/analytics', crumbs: [{ href: '/analytics', label: 'Analytics' }] },
     { prefix: '/visits/new', crumbs: [{ href: '/visits/new', label: 'Log Visit' }] },
     { prefix: '/visits/confirmed', crumbs: [{ href: '/visits', label: 'Visits' }, { href: pathname, label: 'Confirmed' }] },

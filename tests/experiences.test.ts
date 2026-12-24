@@ -1,0 +1,394 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ExperienceReport } from '../app/analytics/experiences/ExperienceReport';
+import { AnalyticsNavigation } from '../app/analytics/AnalyticsNavigation';
+import { GET } from '../app/api/cron/experiences/route';
+import { latestExperienceReport, publishExperienceReport } from '../lib/experiences/service';
+import { assign, mappingSchema, readSchedule } from '../lib/experiences/guides';
+import { attribute, categoryMap } from '../lib/experiences/attribution';
+import {
+  batches,
+  parseSessions,
+  readEvents,
+  validateReport,
+  ticketData,
+} from '../lib/experiences/eventbrite';
+import {
+  buildSnapshot,
+  emptySales,
+  easternDay,
+  isExperienceRefreshHour,
+  plan,
+  schema,
+  summarize,
+  type Session,
+  type Evidence,
+} from '../lib/experiences/model';
+import { readAttributedSales, toastOptions } from '../lib/experiences/providers';
+import { toastOrderSchema, type ToastSelection } from '../lib/toastReporting/types';
+
+const today = '2026-12-23';
+const sources = { source: 'snapshot' as const, toast: false, schedule: true };
+const day = '2026-11-14';
+const ticket = (name: string, quantity_sold: number, quantity_total = 10, hidden = false) => ({
+  name,
+  quantity_sold,
+  quantity_total,
+  hidden,
+});
+const event = (id = '1', series_id = '513424726177', date = day) => ({
+  id,
+  series_id,
+  status: 'completed',
+  name: { text: 'Distillery Tour' },
+  capacity: 10,
+  start: { local: date + 'T17:30:00', timezone: 'America/New_York' },
+  end: { local: date + 'T18:30:00' },
+  ticket_classes: [ticket('General Admission', 3), ticket('I Already Have a Tour Pass', 6)],
+});
+const session = parseSessions([event()]).rows[0];
+const publicEvent = {
+  ...event('2', '764916374467'),
+  ticket_classes: [
+    ticket('General Admission', 6),
+    ticket('Companion Pass', 3, 3),
+    ticket('*archived ticket type*', 2, 2, true),
+  ],
+};
+const byob = parseSessions([publicEvent]).rows[0];
+const report = {
+  event_ids: ['1'],
+  totals: { quantity: 9, net: '29.50', fees: '1.50', gross: '31', currency: 'USD' },
+};
+
+test('tour pass holders share tour capacity, companions and archived tickets do not occupy bottling spots', () => {
+  assert.deepEqual([session.seats, session.capacity, session.passes], [9, 10, 6]);
+  assert.deepEqual(
+    [byob.tickets, byob.seats, byob.capacity, byob.companions, byob.archived],
+    [11, 6, 10, 3, 2],
+  );
+  const noSales = { ...byob, id: '3', seats: 0, companions: 0, archived: 0, tickets: 0 };
+  const total = summarize([byob, noSales], [{ ids: ['2', '3'], net: 10000 }], new Map());
+  assert.deepEqual(
+    [total.booked, total.sessions, total.net, total.capacity, total.byDay[6].seats],
+    [1, 2, 10000, 20, 6],
+  );
+  assert.equal(summarize([], [], new Map()).net, null);
+  assert.equal(summarize([noSales], [{ ids: ['3'], net: 0 }], new Map()).net, 0);
+});
+
+test('closed sales reports reconcile IDs, quantities, currency, gross less fees and batch coverage', () => {
+  assert.deepEqual(validateReport([session], report), { ids: ['1'], net: 2950 });
+  for (const invalid of [{ net: '29.49' }, { currency: 'CAD' }, { quantity: 8 }, { fees: '1.501' }])
+    assert.throws(() => validateReport([session], { ...report, totals: { ...report.totals, ...invalid } }));
+  assert.throws(() => validateReport([session], { ...report, event_ids: ['2'] }));
+  assert.throws(() => summarize([session], [], new Map()), /Missing/);
+  assert.throws(() => summarize([session], [{ ids: ['1', '2'], net: 15 }], new Map()), /Mismatched/);
+  assert.throws(() => parseSessions([event('9', '999')]), /Unclassified/);
+  assert.throws(() => parseSessions([event(), event()]), /Duplicate/);
+  assert.throws(() => parseSessions([{ ...event(), capacity: 8 }]), /capacity/);
+  assert.equal(parseSessions([{ ...event(), status: 'canceled' }]).rows.length, 0);
+});
+test('pagination fails closed and upcoming hidden inventory is flagged', async () => {
+  const range = plan(today).last.current;
+  await assert.rejects(
+    readEvents(async () => ({ events: [], pagination: { object_count: 1, has_more_items: false } }), range),
+    /Missing/,
+  );
+  await assert.rejects(
+    readEvents(
+      async () => ({
+        events: [],
+        pagination: { object_count: 2, has_more_items: true, continuation: 'repeat' },
+      }),
+      range,
+    ),
+    /Incomplete/,
+  );
+  const data = await ticketData(today, async (path, params) => {
+    if (path === 'reports/sales/') {
+      assert.equal(params.event_ids, '1');
+      return report;
+    }
+    const events =
+      params.time_filter === 'past'
+        ? [event()]
+        : [
+            { ...event('3', '513424726177', '2026-12-24'), status: 'live' },
+            {
+              ...event('4', '513424726177', '2027-01-22'),
+              status: 'live',
+              ticket_classes: [ticket('General Admission', 0, 10, true)],
+            },
+          ];
+    return { events, pagination: { object_count: events.length, has_more_items: false } };
+  });
+  const snap = buildSnapshot(today, data.past, data.future, data.hidden, data.revenue, new Map(), sources);
+  assert.equal(snap.last.current.tour.net, 2950);
+  assert.equal(snap.ytd.current.tour.net, 2950);
+  assert.equal(snap.mtd.current.tour.net, null);
+  assert.deepEqual(snap.upcoming.tour, { seats: 9, capacity: 10 });
+  assert.equal(snap.upcoming.hidden, 1);
+  assert.deepEqual(plan(today).future, { start: '2026-12-24', end: '2027-01-22' });
+});
+test('calendar windows use completed Eastern days and deduplicated leap year and January comparisons', () => {
+  assert.equal(easternDay(new Date('2027-01-01T04:00:00Z')), '2026-12-31');
+  assert.equal(plan('2025-03-01').last.prior.end, '2024-02-29');
+  assert.equal(plan('2024-03-01').ytd.prior.end, '2023-02-28');
+  assert.equal(plan('2027-01-01').last.prior.start, '2025-12-01');
+  const records = [
+    { ...session, id: '11', start: '2026-12-06T17:30:00' },
+    { ...session, id: '12', start: '2026-01-01T17:30:00' },
+  ];
+  const groups = batches('2027-01-03', records);
+  assert.deepEqual(
+    groups.map((g) => g.map((r) => r.id)),
+    [['11'], ['12']],
+  );
+  for (const stamp of ['2026-07-01T10:00Z', '2026-12-01T11:00Z'])
+    assert.equal(isExperienceRefreshHour(new Date(stamp)), true);
+  for (const stamp of ['2026-07-01T11:00Z', '2026-12-01T10:00Z'])
+    assert.equal(isExperienceRefreshHour(new Date(stamp)), false);
+});
+
+const guid = (n: number) => 'ca110000-0000-4000-a000-' + String(n).padStart(12, '0');
+const header = ['Date', 'Day of Week', 'Time', 'Tour Type', 'Guide', 'BYOB Backup Person'];
+const dateSerial = Date.parse(day) / 86400000 + 25569;
+const entry = [dateSerial, 'Saturday', 17.5 / 24, 'BYOB', ' Lead  ', 'Reserve'];
+const roster = readSchedule([header, entry]);
+const staff = mappingSchema.parse({
+  employees: [
+    { alias: 'lead', guid: guid(1) },
+    { alias: 'reserve', guid: guid(2) },
+  ],
+  generic: [guid(3)],
+});
+const task = assign([byob], roster, staff).assignments[0];
+
+test('a schedule match requires a unique local start and type and a named primary', () => {
+  assert.equal(assign([byob], roster).evidence.get('2')?.status, 'unmapped');
+  assert.equal(assign([session], roster, staff).assignments.length, 0);
+  assert.equal(assign([byob], [...roster, ...roster], staff).assignments.length, 0);
+  assert.equal(
+    assign([byob], readSchedule([header, [...entry.slice(0, 4), 'TBD']]), staff).assignments.length,
+    0,
+  );
+  assert.equal(
+    assign([byob], readSchedule([header, [dateSerial, 'Saturday', 17 / 24, 'BYOB', 'lead']]), staff)
+      .assignments.length,
+    0,
+  );
+  assert.throws(() => readSchedule([['Date', 'Guide']]), /header/);
+  assert.throws(() => assign([byob], roster, { ...staff, generic: [guid(1)] }), /generic/);
+  assert.throws(
+    () => assign([byob], roster, { ...staff, employees: staff.employees.concat(staff.employees) }),
+    /Overlapping/,
+  );
+  assert.deepEqual([...task.servers], [guid(1)]);
+  assert.deepEqual(
+    [...assign([byob], roster, { ...staff, confirmedBackups: { 2: guid(2) } }).assignments[0].servers],
+    [guid(1), guid(2)],
+  );
+  assert.throws(() => assign([byob], roster, { ...staff, confirmedBackups: { 2: guid(3) } }), /backup/);
+});
+
+const categories = categoryMap([
+  { guid: guid(10), name: 'Spirit Shop Bottles' },
+  { guid: guid(11), name: 'Menu Cocktails' },
+  { guid: guid(12), name: 'Spirit Shop Merch' },
+  { guid: guid(13), name: 'Wine To-Go' },
+]);
+const item = (n = 1, category = 10, price = 10, time = '22:50:00'): ToastSelection => ({
+  guid: guid(100 + n),
+  salesCategory: { guid: guid(category) },
+  price,
+  preDiscountPrice: price + 2,
+  quantity: '0.3333333333333333',
+  createdDate: day + 'T' + time + 'Z',
+  voided: false,
+  deferred: false,
+  modifiers: [],
+});
+const order = (selections: ToastSelection[] = [item()], server: number | null = 1) =>
+  toastOrderSchema.parse({
+    guid: guid(21),
+    server: server ? { guid: guid(server) } : null,
+    businessDate: day,
+    modifiedDate: day + 'T23:00:00Z',
+    customer: { name: 'ignored' },
+    deleted: false,
+    voided: false,
+    checks: [
+      {
+        guid: guid(22),
+        amount: selections.reduce((n, i) => n + (i.voided ? 0 : Number(i.price)), 0),
+        voided: false,
+        deleted: false,
+        appliedServiceCharges: [],
+        payments: [],
+        selections,
+      },
+    ],
+  });
+test('Grandview prices are net, refunds are subtracted once, modifiers, deferred lines and voids do not inflate totals', () => {
+  const bottle = { ...item(), modifiers: [item(7)], refundDetails: { refundAmount: 3, taxRefundAmount: 0 } };
+  const check = order([
+    bottle,
+    item(2, 11, 4),
+    item(3, 12, 5),
+    item(4, 13, 6),
+    { ...item(5), voided: true },
+    { ...item(6), deferred: true },
+  ]);
+  assert.equal('customer' in check, false);
+  assert.deepEqual(attribute(task, [check], categories).sales, {
+    bar: 400,
+    bottles: 700,
+    merch: 500,
+    shopOther: 600,
+  });
+});
+test('use Eastern item times, an inclusive lead-in and exclusive end, never generic or unconfirmed backup accounts', () => {
+  const eligible = order([
+    item(1, 11, 9, '22:14:59'),
+    item(2, 10, 5, '22:15:00'),
+    item(3, 11, 6, '23:59:59'),
+  ]);
+  const atEnd = order([{ ...item(4), createdDate: '2026-11-15T00:00:00Z' }]);
+  const result = attribute(task, [eligible, atEnd, order([item(9)], 3), order([item(10)], 2)], categories);
+  assert.deepEqual(result.sales, { bar: 600, bottles: 500, merch: 0, shopOther: 0 });
+  assert.equal(attribute(task, [order([item()], 3)], categories).status, 'pending');
+  assert.equal(attribute(task, [], categories).status, 'pending');
+});
+test('ambiguous items are held for review, including another private session with no recorded time', () => {
+  for (const label of [19 / 24, '']) {
+    const adjacent = readSchedule([header, entry, [dateSerial, 'Saturday', label, 'Private Tour', 'Lead']]);
+    const a = assign([byob], adjacent, staff).assignments[0];
+    assert.equal(attribute(a, [order([item(1, 10, 5, '23:50:00')])], categories).status, 'review');
+  }
+  const badTotal = order();
+  badTotal.checks[0].amount = 20;
+  for (const problem of [
+    order([item(1, 99)]),
+    order([item(), item()]),
+    order([{ ...item(), createdDate: null }]),
+    order([item()], null),
+    badTotal,
+  ]) {
+    const result = attribute(task, [problem], categories);
+    assert.equal(result.status, 'review');
+    assert.equal(result.sales, undefined);
+  }
+});
+test('the reader only attempts the configured Grandview venue and keeps failed days pending', async () => {
+  const venue = {
+    venueKey: 'GRANDVIEW' as const,
+    restaurantGuid: guid(9),
+    name: 'Grandview',
+    historyStart: '2026-01-01',
+    expectedRestaurantName: 'Grandview',
+  };
+  const client = {
+    fetchRestaurant: async () => ({
+      guid: guid(9),
+      general: { name: 'Grandview', timeZone: 'America/New_York', currencyCode: 'USD', closeoutHour: 4 },
+    }),
+    fetchCategories: async () => [{ guid: guid(10), name: 'Spirit Shop Bottles' }],
+    fetchOrdersByBusinessDate: async () => [order()],
+  };
+  const evidence = new Map<string, Evidence>();
+  await assert.rejects(
+    readAttributedSales(client, { ...venue, venueKey: 'ON_THE_VINE' }, [task], evidence, Infinity),
+    /Grandview/,
+  );
+  await assert.rejects(
+    readAttributedSales(
+      client,
+      { ...venue, expectedRestaurantName: 'different' },
+      [task],
+      evidence,
+      Infinity,
+    ),
+    /Grandview/,
+  );
+  assert.equal(
+    await readAttributedSales(
+      {
+        ...client,
+        fetchOrdersByBusinessDate: async () => {
+          throw new Error('offline');
+        },
+      },
+      venue,
+      [task],
+      evidence,
+      Infinity,
+    ),
+    0,
+  );
+  assert.equal(evidence.size, 0);
+  assert.equal(await readAttributedSales(client, venue, [task], evidence, Infinity), 1);
+  assert.equal(evidence.get('2')?.sales?.bottles, 1000);
+});
+test('only aggregate fields reach storage, partial coverage never implies a complete total', async () => {
+  const b: Session = { ...byob, id: '4' };
+  const result = new Map<string, Evidence>([
+    ['2', { matched: true, status: 'verified', sales: { ...emptySales(), bottles: 4200 } }],
+  ]);
+  const build = () =>
+    buildSnapshot(today, [byob, b], [], 0, [{ ids: ['2', '4'], net: 12000 }], result, {
+      ...sources,
+      toast: true,
+    });
+  const render = () =>
+    renderToStaticMarkup(
+      createElement(ExperienceReport, {
+        period: 'last',
+        today: '2026-12-26',
+        forecasting: false,
+        data: build(),
+      }),
+    );
+  const partial = render();
+  assert.match(partial, /Partial coverage/);
+  assert.match(partial, /Last saved report/);
+  assert.match(partial, /\$42\.00/);
+  assert.doesNotMatch(partial, /Tickets \+ attributed sales/);
+  assert.throws(() => schema.parse({ ...build(), employees: staff.employees }));
+  result.set('4', { matched: true, status: 'verified', sales: emptySales() });
+  assert.match(render(), /\$162\.00/);
+  assert.doesNotMatch(JSON.stringify(build()), /Lead|Reserve|ca110000|customer|server/);
+  await assert.rejects(latestExperienceReport('other'), /restricted/);
+  await assert.rejects(publishExperienceReport('other', build(), new Date()), /restricted/);
+  await assert.rejects(
+    publishExperienceReport('org_echo_spirits', build(), new Date('2026-12-26T12:00:00Z')),
+    /date/,
+  );
+  const nav = (eligible: boolean) =>
+    renderToStaticMarkup(
+      createElement(AnalyticsNavigation, {
+        social: true,
+        forecasting: false,
+        experiences: eligible ? 'available' : undefined,
+      }),
+    );
+  assert.doesNotMatch(nav(false), /analytics\/experiences/);
+  assert.match(nav(true), /analytics\/experiences/);
+});
+test('anonymous cron requests are rejected and the test environment cannot call providers', async () => {
+  const before = process.env.CRON_SECRET;
+  try {
+    process.env.CRON_SECRET = 'fixture-value';
+    const request = (auth: string) =>
+      GET(new Request('http://localhost/api/cron/experiences', { headers: { authorization: auth } }));
+    assert.equal((await request('')).status, 401);
+    assert.equal((await request('Bearer fixture-other')).status, 401);
+    assert.deepEqual(await (await request('Bearer fixture-value')).json(), { skipped: true });
+    assert.throws(() => toastOptions());
+  } finally {
+    if (before === undefined) delete process.env.CRON_SECRET;
+    else process.env.CRON_SECRET = before;
+  }
+});
