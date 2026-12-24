@@ -56,7 +56,6 @@ export function attribute(
   const review: Evidence = { matched: true, status: 'review' };
   const sum = { bar: dollars(0), bottles: dollars(0), merch: dollars(0), shopOther: dollars(0) };
   const seen = new Set<string>();
-  let serverCoverage = false;
   for (const order of orders) {
     if (order.deleted || order.voided || order.excessFood || order.createdInTestMode) continue;
     if (!order.server) {
@@ -77,7 +76,6 @@ export function attribute(
       continue;
     }
     if (!a.servers.has(order.server.guid.toLowerCase())) continue;
-    serverCoverage = true;
     if (String(order.businessDate) !== a.session.start.slice(0, 10).replaceAll('-', '')) return review;
     for (const check of order.checks) {
       if (check.voided || check.deleted) continue;
@@ -122,7 +120,9 @@ export function attribute(
       }
     }
   }
-  if (!serverCoverage) return { matched: true, status: 'pending' };
+  // A login elsewhere on the same business day is not evidence for this
+  // session. A fully discounted or refunded eligible item still counts.
+  if (!seen.size) return { matched: true, status: 'pending' };
   return {
     matched: true,
     status: 'verified',

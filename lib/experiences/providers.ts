@@ -65,6 +65,23 @@ export async function fetchGuides(from: string, to: string, env = process.env) {
   return readSchedule(result.values, from, to);
 }
 
+// The two day readers share this queue, including retries and page requests.
+// Keep below Toast's five ordersBulk requests per second for this location.
+export function paceOrderReads(send: typeof fetch, pause = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms))): typeof fetch {
+  let next = Promise.resolve();
+  return async (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+    if (url.pathname === '/orders/v2/ordersBulk') {
+      const slot = next;
+      next = slot.then(() => pause(300));
+      await slot;
+      init?.signal?.throwIfAborted();
+    }
+    return send(input, init);
+  };
+}
+
 export function toastOptions(env = process.env) {
   const config = getToastReportingConfig(env);
   const venue = config.venues.find((v) => v.venueKey === 'GRANDVIEW');
@@ -74,6 +91,7 @@ export function toastOptions(env = process.env) {
     baseUrl: config.apiHost,
     clientId: config.clientId,
     clientSecret: config.clientSecret,
+    fetchResponse: paceOrderReads(fetch),
     maxRetries: 2,
     operationTimeoutMs: 45000,
   });

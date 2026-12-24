@@ -14,6 +14,8 @@ Use the existing Eventbrite token facility and the Toast reporting client, venue
 
 ## Consequences
 
+The server-only guide map is a one-to-one allowlist. Each shared account is explicitly excluded. The order reader shares a rate limit across concurrent dates, pagination and retries. A covered session requires an eligible selection in its own time window. An order elsewhere on the business date cannot establish a zero. A day without a matching item cannot distinguish a true zero from use of the generic login.
+
 The page reads a single snapshot. Provider failures remain visible through dates and coverage. This design cannot support person-level drilldowns or guest identification. Late adjustments flow through a future successful recomputation. A newly introduced experience series or ticket class requires review. The Board, guide signups and venue totals keep their existing ownership. Promotion requires reconciling the shared Toast client with the production branch, retaining both sets of tests, and proving coverage against actual orders before enabling attribution.
 
 See [Experiences](../product/experiences.md) for metric definitions and rollout checks.

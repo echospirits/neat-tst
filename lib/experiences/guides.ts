@@ -60,7 +60,7 @@ export function readSchedule(input: unknown, from = '1900-01-01', until = '2099-
 const employeeId = z.string().uuid().toLowerCase();
 export const mappingSchema = z
   .object({
-    employees: z.array(z.object({ alias: z.string().min(1), guid: employeeId }).strict()).min(1),
+    employees: z.array(z.object({ alias: z.string().trim().min(1), guid: employeeId }).strict()).min(1),
     generic: z.array(employeeId).min(1),
     confirmedBackups: z.record(z.string().regex(/^\d+$/), employeeId).default({}),
   })
@@ -76,11 +76,15 @@ export function assign(sessions: Session[], rows: Guide[], map?: Mapping) {
   const evidence = new Map<string, Evidence>(),
     assignments: Assignment[] = [];
   const byName = new Map<string, string>();
+  const assignedIds = new Set<string>();
+  const generic = new Set(map?.generic.map((id) => id.toLowerCase()));
   for (const { alias, guid } of map?.employees ?? []) {
     const key = normalize(alias);
-    if (!key || byName.has(key) || map!.generic.includes(guid))
+    const id = guid.toLowerCase();
+    if (!key || byName.has(key) || assignedIds.has(id) || generic.has(id))
       throw new Error('Overlapping or generic guide mapping');
-    byName.set(key, guid);
+    byName.set(key, id);
+    assignedIds.add(id);
   }
   const matched = new Map<Guide, Session>();
   for (const s of sessions) {

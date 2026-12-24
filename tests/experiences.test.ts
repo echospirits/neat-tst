@@ -26,7 +26,7 @@ import {
   type Session,
   type Evidence,
 } from '../lib/experiences/model';
-import { readAttributedSales, toastOptions } from '../lib/experiences/providers';
+import { paceOrderReads, readAttributedSales, toastOptions } from '../lib/experiences/providers';
 import { toastOrderSchema, type ToastSelection } from '../lib/toastReporting/types';
 
 const today = '2026-12-23';
@@ -190,6 +190,23 @@ test('a schedule match requires a unique local start and type and a named primar
   assert.throws(() => assign([byob], roster, { ...staff, confirmedBackups: { 2: guid(3) } }), /backup/);
 });
 
+test('one private account per guide, no ambiguous aliases, shared accounts or extra employee fields', () => {
+  assert.throws(() => mappingSchema.parse({ ...staff, employees: [{ alias: '   ', guid: guid(1) }] }));
+  assert.throws(() => mappingSchema.parse({
+    ...staff, employees: [{ alias: 'lead', guid: guid(1), email: 'unused@example.invalid' }],
+  }));
+  for (const extra of [
+    { alias: 'other', guid: guid(1).toUpperCase() },
+    { alias: '  LEAD ', guid: guid(4) },
+    { alias: 'shared', guid: guid(3).toUpperCase() },
+  ]) {
+    assert.throws(
+      () => assign([byob], roster, { ...staff, employees: [...staff.employees, extra] }),
+      /Overlapping or generic/,
+    );
+  }
+});
+
 const categories = categoryMap([
   { guid: guid(10), name: 'Spirit Shop Bottles' },
   { guid: guid(11), name: 'Menu Cocktails' },
@@ -258,6 +275,25 @@ test('use Eastern item times, an inclusive lead-in and exclusive end, never gene
   assert.equal(attribute(task, [order([item()], 3)], categories).status, 'pending');
   assert.equal(attribute(task, [], categories).status, 'pending');
 });
+test('only eligible items in this specific window establish coverage, including a real zero', () => {
+  const early = order([item(1, 10, 11, '22:14:59')]);
+  const late = order([{ ...item(), createdDate: '2026-11-15T00:00:00Z' }]);
+  const excluded = order([
+    { ...item(5), voided: true },
+    { ...item(6), deferred: true },
+    { ...item(7), selectionType: 'TOAST_CARD_SELL' },
+  ]);
+  const voided = order();
+  voided.checks[0].voided = true;
+  for (const orders of [[early], [late], [voided], [excluded], [order([])], [early, order([item()], 3)]]) {
+    assert.deepEqual(attribute(task, orders, categories), { matched: true, status: 'pending' });
+  }
+  const netZero = order([{ ...item(), refundDetails: { refundAmount: 10, taxRefundAmount: 0 } }]);
+  assert.deepEqual(attribute(task, [netZero], categories), {
+    matched: true, status: 'verified', sales: emptySales(),
+  });
+});
+
 test('ambiguous items are held for review, including another private session with no recorded time', () => {
   for (const label of [19 / 24, '']) {
     const adjacent = readSchedule([header, entry, [dateSerial, 'Saturday', label, 'Private Tour', 'Lead']]);
@@ -278,6 +314,35 @@ test('ambiguous items are held for review, including another private session wit
     assert.equal(result.sales, undefined);
   }
 });
+test('order pagination and concurrent day reads share one queue and respect cancellation', async () => {
+  const calls: string[] = [];
+  const waits: (() => void)[] = [];
+  const send = paceOrderReads(async (input) => {
+    calls.push(String(input));
+    return new Response('[]');
+  }, (ms) => new Promise<void>((resolve) => {
+    assert.equal(ms, 300);
+    waits.push(resolve);
+  }));
+  const endpoint = 'https://example.invalid/orders/v2/ordersBulk?page=';
+  const abort = new AbortController();
+  const first = send(endpoint + 1);
+  const second = send(new URL(endpoint + 2));
+  const third = send(endpoint + 3, { signal: abort.signal });
+  const login = 'https://example.invalid/authentication/v1/authentication/login';
+  await Promise.all([first, send(login)]);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.includes(login) && calls.includes(endpoint + 1));
+  waits.shift()!();
+  await second;
+  assert.equal(calls[2], endpoint + 2);
+  abort.abort();
+  waits.shift()!();
+  await assert.rejects(third, { name: 'AbortError' });
+  assert.equal(calls.length, 3);
+  waits.shift()!();
+});
+
 test('the reader only attempts the configured Grandview venue and keeps failed days pending', async () => {
   const venue = {
     venueKey: 'GRANDVIEW' as const,

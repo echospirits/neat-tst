@@ -1,5 +1,9 @@
 # Unreleased
 
+## Grandview guide sales validation — December 24, 2026
+
+Experiences requires distinct individual Toast IDs and a qualifying item in the scheduled window before counting coverage. Shared logins, earlier activity, voids and empty tabs cannot establish a zero. Orders requests share a rate limit across both day readers, including pagination and retries. No schema, entitlement, UI, dependency or scheduling changes. The guide map belongs only in the production secret store. TST retains aggregate snapshots and disabled provider jobs. See [Experiences](../product/experiences.md) for matching rules and activation checks.
+
 ## Direct Insights navigation and Experiences labels — December 24, 2026
 
 Desktop Insights and mobile More → Insights now open each authorized report directly. Sales Overview, Account Performance and Activity & Effectiveness retain shared filters when switching reports. Production Forecasting has one destination under Insights and keeps its independent feature check. Experiences labels the existing pass option **Prepaid Passes**, keeps **Next 30 Days** above its dated booking window and shows public BYOB fill by weekday in an expanded section. No change to ticket totals, provider access, schedules or database schema. TST only.
