@@ -66,6 +66,41 @@ export const mappingSchema = z
   })
   .strict();
 export type Mapping = z.infer<typeof mappingSchema>;
+
+// The active employee export can supply v2EmployeeGuid while order.server
+// carries the location GUID. Join by exact IDs only, never by a name.
+export function resolveGuideServers(
+  mapping: Mapping,
+  rows: readonly { guid: string; v2EmployeeGuid?: string | null; deleted: boolean }[],
+) {
+  const indexed = new Map<string, Set<string> | null>();
+  for (const row of rows) {
+    const ids = new Set([row.guid.toLowerCase()]);
+    if (row.v2EmployeeGuid) ids.add(row.v2EmployeeGuid.toLowerCase());
+    for (const id of ids) {
+      if (indexed.has(id)) throw new Error('Ambiguous Toast employee reference');
+      indexed.set(id, row.deleted ? null : ids);
+    }
+  }
+  const excluded = new Set<string>();
+  for (const id of mapping.generic) {
+    const refs = indexed.get(id);
+    if (!refs) throw new Error('Unverified shared account');
+    for (const ref of refs) excluded.add(ref);
+  }
+  const allowed = new Map<string, Set<string>>();
+  for (const { guid } of mapping.employees) {
+    const refs = indexed.get(guid);
+    if (!refs) continue;
+    for (const ref of refs) {
+      if (excluded.has(ref)) throw new Error('Overlapping or generic guide account');
+      excluded.add(ref);
+    }
+    allowed.set(guid, refs);
+  }
+  return allowed;
+}
+
 // Compare Eastern wall-clock times. No browser/server-local parsing of sheet serials.
 export const wall = (local: string) => Date.parse(local + 'Z');
 export const windowFor = (start: string, end: string) => ({

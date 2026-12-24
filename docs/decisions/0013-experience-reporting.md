@@ -10,7 +10,9 @@ Echo needs a comparison of tours and bottling sessions. Group bookings make gues
 
 Store one validated summary in `ExperienceSnapshot`, keyed and constrained to Echo, with a report date and generation timestamp. Limit the read route to Echo organization administrators with Analytics. Reject unrecognized payload properties. Derive the report in a scheduled worker outside the request path, publish atomically and refuse out-of-order overwrites. A dated aggregate can be loaded independently into TST without credentials or raw provider records.
 
-Use the existing Eventbrite token facility and the Toast reporting client, venue guards and category rules from the production integration. Only the server reference and selection timestamp are additionally needed during processing. Use read-only signup data and require explicit, private employee mappings. Never persist guide, booking, guest, check or item identities in this table. Do not connect test jobs to production.
+Use the existing Eventbrite token facility and the Toast reporting client, venue guards and category rules from the production integration. Use read-only signup data and require explicit, private employee mappings. Never persist guide, booking, guest, check or item identities in this table. Do not connect test jobs to production.
+
+The Grandview export and assigned order server use different IDs for the same employee. For an enabled Experiences refresh, resolve each approved account against both IDs returned by Toast for that location. Keep the ID pairs and deletion status in memory only. Use the same lookup for shared account exclusions and confirmed backups. Reject ambiguous or incomplete mappings before attributing sales. Never fall back to a name match.
 
 ## Consequences
 

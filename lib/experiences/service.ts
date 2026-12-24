@@ -83,6 +83,7 @@ export async function refreshExperiences(startedAt = new Date()) {
     success = await readAttributedSales(
       options.client,
       options.venue,
+      options.mapping,
       assignments,
       evidence,
       startedAt.getTime() + 220000,

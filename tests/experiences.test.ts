@@ -7,7 +7,8 @@ import { AnalyticsNavigation } from '../app/analytics/AnalyticsNavigation';
 import { getInsightsNavigationItems } from '../lib/analytics/reports';
 import { POST } from '../app/api/cron/experiences/route';
 import { latestExperienceReport, publishExperienceReport } from '../lib/experiences/service';
-import { assign, mappingSchema, readSchedule } from '../lib/experiences/guides';
+import { assign, mappingSchema, readSchedule, resolveGuideServers } from '../lib/experiences/guides';
+import { createToastReportingClient } from '../lib/toastReporting/api';
 import { attribute, categoryMap } from '../lib/experiences/attribution';
 import {
   batches,
@@ -343,6 +344,62 @@ test('order pagination and concurrent day reads share one queue and respect canc
   waits.shift()!();
 });
 
+const references = [1, 2, 3].map(n => ({ guid: guid(n + 40), v2EmployeeGuid: guid(n), deleted: false }));
+
+test('Toast employee lookup strips unrelated fields and refuses incomplete or malformed results', async () => {
+  let response = Response.json(references.map(row => ({
+    ...row, guid: row.guid.toUpperCase(), firstName: 'Example', email: 'test@example.invalid',
+    jobReferences: [{}], wageOverrides: [{ wage: 11 }],
+  })));
+  let requests = 0;
+  const client = createToastReportingClient({
+    baseUrl: 'https://ws-api.toasttab.com', clientId: 'fixture', clientSecret: 'fixture',
+    maxRetries: 0,
+    fetchResponse: async (url, options) => {
+      const path = new URL(String(url)).pathname;
+      if (path === '/authentication/v1/authentication/login')
+        return Response.json({ status: 'SUCCESS', token: { accessToken: 'fixture', expiresIn: 600 } });
+      requests++;
+      assert.equal(path, '/labor/v1/employees');
+      assert.equal(options?.method, 'GET');
+      assert.equal(options?.cache, 'no-store');
+      assert.equal(new Headers(options?.headers).get('Toast-Restaurant-External-ID'), guid(9));
+      return response;
+    },
+  });
+  const read = () => client.fetchEmployeeReferences(guid(9));
+  assert.deepEqual(await read(), references);
+  const pages: HeadersInit[] = [
+    { 'Toast-Next-Page-Token': 'more' },
+    { Link: '<https://example.invalid/>; rel="next"' },
+  ];
+  for (const headers of pages) {
+    response = Response.json(references, { headers });
+    await assert.rejects(read(), /Incomplete/);
+  }
+  response = Response.json([{ guid: guid(41) }]);
+  await assert.rejects(read(), /unexpected reporting response/);
+  response = new Response('private details', { status: 403 });
+  await assert.rejects(read(), { message: 'Toast reporting request failed (HTTP 403).' });
+  assert.equal(requests, 5);
+});
+
+test('a shared or duplicated account cannot enter through its other ID', () => {
+  const allowed = resolveGuideServers(staff, references);
+  assert.deepEqual([...allowed.get(guid(1))!], [guid(41), guid(1)]);
+  assert.equal(allowed.size, 2);
+  assert.throws(() => resolveGuideServers({ ...staff, generic: [guid(41)] }, references), /generic/);
+  assert.throws(() => resolveGuideServers({
+    ...staff, employees: [...staff.employees, { alias: 'other', guid: guid(41) }],
+  }, references), /Overlapping/);
+  assert.throws(() => resolveGuideServers(staff, references.slice(0, 2)), /shared/);
+  assert.throws(() => resolveGuideServers(staff, [
+    ...references, { guid: guid(1), deleted: true },
+  ]), /Ambiguous/);
+  const direct = resolveGuideServers(staff, [1, 2, 3].map(n => ({ guid: guid(n), deleted: false })));
+  assert.deepEqual([...direct.get(guid(1))!], [guid(1)]);
+});
+
 test('the reader only attempts the configured Grandview venue and keeps failed days pending', async () => {
   const venue = {
     venueKey: 'GRANDVIEW' as const,
@@ -351,29 +408,39 @@ test('the reader only attempts the configured Grandview venue and keeps failed d
     historyStart: '2026-01-01',
     expectedRestaurantName: 'Grandview',
   };
+  let lookups = 0;
   const client = {
     fetchRestaurant: async () => ({
       guid: guid(9),
       general: { name: 'Grandview', timeZone: 'America/New_York', currencyCode: 'USD', closeoutHour: 4 },
     }),
     fetchCategories: async () => [{ guid: guid(10), name: 'Spirit Shop Bottles' }],
-    fetchOrdersByBusinessDate: async () => [order()],
+    fetchEmployeeReferences: async (restaurant: string) => {
+      lookups++;
+      assert.equal(restaurant, venue.restaurantGuid);
+      return references;
+    },
+    fetchOrdersByBusinessDate: async () => [
+      order([item()], 41), order([item(2)], 43), order([item(3)], 3), order([item(4)], 42),
+    ],
   };
   const evidence = new Map<string, Evidence>();
   await assert.rejects(
-    readAttributedSales(client, { ...venue, venueKey: 'ON_THE_VINE' }, [task], evidence, Infinity),
+    readAttributedSales(client, { ...venue, venueKey: 'ON_THE_VINE' }, staff, [task], evidence, Infinity),
     /Grandview/,
   );
   await assert.rejects(
     readAttributedSales(
       client,
       { ...venue, expectedRestaurantName: 'different' },
+      staff,
       [task],
       evidence,
       Infinity,
     ),
     /Grandview/,
   );
+  assert.equal(lookups, 0);
   assert.equal(
     await readAttributedSales(
       {
@@ -383,6 +450,7 @@ test('the reader only attempts the configured Grandview venue and keeps failed d
         },
       },
       venue,
+      staff,
       [task],
       evidence,
       Infinity,
@@ -390,8 +458,28 @@ test('the reader only attempts the configured Grandview venue and keeps failed d
     0,
   );
   assert.equal(evidence.size, 0);
-  assert.equal(await readAttributedSales(client, venue, [task], evidence, Infinity), 1);
+  assert.equal(await readAttributedSales(client, venue, staff, [task], evidence, Infinity), 1);
   assert.equal(evidence.get('2')?.sales?.bottles, 1000);
+  assert.equal(lookups, 2);
+  assert.deepEqual([...task.servers], [guid(1)]);
+  const backup = { ...staff, confirmedBackups: { 2: guid(2) } };
+  const team = assign([byob], roster, backup);
+  assert.equal(await readAttributedSales(client, venue, backup, team.assignments, team.evidence, Infinity), 1);
+  assert.equal(team.evidence.get('2')?.sales?.bottles, 2000);
+  const missing = assign([byob], roster, backup);
+  let reads = 0;
+  const partial = {
+    ...client,
+    fetchEmployeeReferences: async () => references.map((row, i) => ({ ...row, deleted: i === 1 })),
+    fetchOrdersByBusinessDate: async () => { reads++; return [order()]; },
+  };
+  assert.equal(await readAttributedSales(partial, venue, backup, missing.assignments, missing.evidence, Infinity), 0);
+  assert.equal(reads, 0);
+  assert.equal(missing.evidence.get('2')?.status, 'pending');
+  await assert.rejects(readAttributedSales({
+    ...partial, fetchEmployeeReferences: async () => { throw new Error('unavailable'); },
+  }, venue, staff, [task], missing.evidence, Infinity), /unavailable/);
+  assert.equal(reads, 0);
 });
 test('only aggregate fields reach storage, partial coverage never implies a complete total', async () => {
   const b: Session = { ...byob, id: '4' };

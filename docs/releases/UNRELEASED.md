@@ -1,5 +1,9 @@
 # Unreleased
 
+## Toast employee IDs for Experiences — December 24, 2026
+
+The Grandview Experiences reader connects the active employee export to assigned order servers using the two Toast IDs for each approved account. It excludes shared logins in both formats and withholds uncertain sales. A future activation requires `labor.employees:read` on the reporting credential. TST uses synthetic references in tests and keeps live refresh disabled. No database, dashboard access, venue sync, schedule or dependency changes. See [Experiences](../product/experiences.md).
+
 ## Grandview guide sales validation — December 24, 2026
 
 Experiences requires distinct individual Toast IDs and a qualifying item in the scheduled window before counting coverage. Shared logins, earlier activity, voids and empty tabs cannot establish a zero. Orders requests share a rate limit across both day readers, including pagination and retries. No schema, entitlement, UI, dependency or scheduling changes. The guide map belongs only in the production secret store. TST retains aggregate snapshots and disabled provider jobs. See [Experiences](../product/experiences.md) for matching rules and activation checks.

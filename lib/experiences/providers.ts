@@ -3,7 +3,7 @@ import { createToastReportingClient, type ToastReportingClient } from '../toastR
 import { getToastReportingConfig, type ToastReportingVenueConfig } from '../toastReporting/config';
 import { type ToastOrder } from '../toastReporting/types';
 import { categoryMap, attribute } from './attribution';
-import { type Assignment, readSchedule, mappingSchema, type Mapping } from './guides';
+import { type Assignment, readSchedule, mappingSchema, resolveGuideServers, type Mapping } from './guides';
 import { echoEventbriteOrg, type Read } from './eventbrite';
 import type { Evidence } from './model';
 
@@ -98,8 +98,10 @@ export function toastOptions(env = process.env) {
   return { venue, mapping, client };
 }
 export async function readAttributedSales(
-  client: Pick<ToastReportingClient, 'fetchRestaurant' | 'fetchCategories' | 'fetchOrdersByBusinessDate'>,
+  client: Pick<ToastReportingClient,
+    'fetchRestaurant' | 'fetchEmployeeReferences' | 'fetchCategories' | 'fetchOrdersByBusinessDate'>,
   config: ToastReportingVenueConfig,
+  mapping: Mapping,
   assignments: Assignment[],
   evidence: Map<string, Evidence>,
   deadline: number,
@@ -115,15 +117,25 @@ export async function readAttributedSales(
     venue.general.name.trim().toLowerCase() !== config.expectedRestaurantName.trim().toLowerCase()
   )
     throw new Error('Verify Grandview venue');
-  const categories = categoryMap(await client.fetchCategories(restaurant));
-  if (!categories.size) throw new Error('No classified categories');
+  if (!assignments.length || Date.now() >= deadline) return 0;
+  const linked = resolveGuideServers(mapping, await client.fetchEmployeeReferences(restaurant));
   const days = new Map<string, Assignment[]>();
   for (const a of assignments) {
+    // Leave the entire session pending if a primary or confirmed backup is
+    // missing. A partial match cannot establish the session's sales.
+    const servers = new Set<string>();
+    if (!a.servers.size || [...a.servers].some(id => !linked.has(id))) continue;
+    for (const id of a.servers) {
+      for (const ref of linked.get(id)!) servers.add(ref);
+    }
     const day = a.session.start.slice(0, 10);
     const group = days.get(day) ?? [];
-    group.push(a);
+    group.push({ ...a, servers });
     days.set(day, group);
   }
+  if (!days.size || Date.now() >= deadline) return 0;
+  const categories = categoryMap(await client.fetchCategories(restaurant));
+  if (!categories.size) throw new Error('No classified categories');
   // Re-read original business days to capture corrected orders and later item refunds.
   // Finish complete days before marking them covered. Do not persist order objects.
   const todo = [...days.keys()]
