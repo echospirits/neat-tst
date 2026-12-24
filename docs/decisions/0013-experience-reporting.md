@@ -14,6 +14,12 @@ Use the existing Eventbrite token facility and the Toast reporting client, venue
 
 The Grandview export and assigned order server use different IDs for the same employee. For an enabled Experiences refresh, resolve each approved account against both IDs returned by Toast for that location. Keep the ID pairs and deletion status in memory only. Use the same lookup for shared account exclusions and confirmed backups. Reject ambiguous or incomplete mappings before attributing sales. Never fall back to a name match.
 
+### Groupon settlements
+
+Keep an optional validated Groupon summary in the existing Echo payload. Match redeemed vouchers to processed statement lines privately by Groupon number and validate the package, date and independent statement totals. Persist only dates, package counts, dollar amounts in cents and promotional flags. Omit voucher numbers, payment references, purchaser data and bank details. The export importer is separate from request handling and the scheduled ticket refresh. A ticket refresh merges the existing summary in the same database statement. A test import compares the previous payload before replacing its Groupon field.
+
+Use redemption day for tour reporting and payment day for reconciliation. Add settled amounts once and leave booked seats unchanged. Keep shared deductions together. Show an average when the individual proceeds cannot be established and withhold ambiguous amounts across periods. The Groupon coverage date can differ from the Eventbrite report day. Roll back the optional payload field before rolling back to an older strict reader.
+
 ## Consequences
 
 The server-only guide map is a one-to-one allowlist. Each shared account is explicitly excluded. The order reader shares a rate limit across concurrent dates, pagination and retries. A covered session requires an eligible selection in its own time window. An order elsewhere on the business date cannot establish a zero. A day without a matching item cannot distinguish a true zero from use of the generic login.

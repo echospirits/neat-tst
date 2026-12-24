@@ -5,6 +5,7 @@
 .xp-report .xp-switch,
 .xp-note,
 .xp-total,
+.xp-payment-heading,
 .xp-fill > div,
 .xp-list > div {
   display: flex;
@@ -163,6 +164,44 @@
 }
 .xp-report details[open] summary {
   border-bottom: 1px solid var(--line);
+}
+.xp-groupon .xp-caption {
+  margin: 12px 0 0;
+}
+.xp-groupon .xp-payment {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.xp-payment-heading {
+  font-size: 0.9375rem;
+}
+.xp-payment-heading span {
+  color: var(--dashboard-patina);
+  font-weight: 650;
+}
+.xp-payment .xp-list {
+  margin-top: 6px;
+}
+.xp-payment .xp-list > div {
+  border-top: 0;
+  padding: 4px 0;
+}
+.xp-payment p {
+  margin: 4px 0 0;
+  text-align: right;
+}
+.xp-report .xp-groupon .dashboard-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 960px) {
+  .xp-report .xp-groupon .dashboard-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 359px) {
+  .xp-report .xp-groupon .dashboard-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (min-width: 760px) {
   .xp-pair {

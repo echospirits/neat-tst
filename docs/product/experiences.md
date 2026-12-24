@@ -4,10 +4,11 @@ Open **Insights → Experiences** on desktop or **More → Insights → Experien
 
 ## Reading the report
 
-- **Distillery Tours** count general admissions and **Prepaid Passes** against shared event capacity. Prepaid Passes counts bookings under Eventbrite’s “I Already Have a Tour Pass” option. It can include Groupon vouchers, gift certificates and complimentary passes. A booking alone establishes neither a redemption nor a payment. The report uses Eventbrite net ticket sales and excludes external proceeds.
+- **Distillery Tours** count general admissions and **Prepaid Passes** against shared event capacity. Prepaid Passes counts bookings under Eventbrite’s “I Already Have a Tour Pass” option. It can include Groupon vouchers, gift certificates and complimentary passes. A booking alone establishes neither a redemption nor a payment. Net tour revenue adds verified Groupon proceeds to Eventbrite net once. It excludes guide sales. Net per session divides the period total by completed sessions.
+- **Groupon tour vouchers** use Eastern redemption dates. Each voucher covers two or four admissions and may include glasses. These entitlements establish neither bookings nor attendance. Open **Voucher and payment details** to reconcile the included proceeds with processed payments. Payment dates may fall outside the reporting window. The average uses settled vouchers with an attributable payout. An individual net appears only when its deduction can be determined. A pooled promotion shows the actual group net, the average and the amounts before deductions. If it spans periods, the report withholds the affected amounts until the selected period covers the whole group.
 - **Public BYOB** uses general admission bookings divided by bottling spots offered. Companions have separate inventory. Archived tickets remain in ticket counts and net sales, outside the bottling fill rate. The weekday breakdown pools booked spots and capacity for each day.
 - **Private BYOB** contributes its own line to ticket revenue. These sessions never affect public fill. Per-session figures use all eligible completed occurrences, including ones with no bookings.
-- **Net ticket sales** use Eventbrite USD net by occurrence date. Events must reconcile to report IDs, quantity and gross less fees. A missing report prevents publication. A dash means there is no observation for the metric. The upcoming panel shows live public sessions starting tomorrow through day 30. Fully hidden sessions are flagged and excluded.
+- **Eventbrite net** uses USD net by occurrence date. Events must reconcile to report IDs, quantity and gross less fees. A missing report prevents publication. A dash means there is no observation for the metric. The upcoming panel shows live public sessions starting tomorrow through day 30. Fully hidden sessions are flagged and excluded.
 - **Guide-attributed sales** estimate additional Grandview sales on the scheduled guide's assigned Toast orders. Start with booked sessions and check how many match a guide and how many have verified Toast data. Only the covered subset contributes dollars. A combined total and per-ticket average appear once coverage reaches every booked session of that type. The average denominator includes all booked ticket classes.
 
 The same sale already contributes to the venue's Toast results. Do not add this estimate to venue revenue. A server assignment cannot establish which person keyed an item or who bought it. Guest tabs with generic bar staff and later purchases can be missed. Other purchases assigned to that guide during the interval can be included. Never interpret this as incremental lift or use it to evaluate individual staff.
@@ -22,6 +23,28 @@ The scheduled worker is opt-in for a future approved release. Production setup r
 2. Validate the Toast reporting configuration and the GRANDVIEW restaurant identity. Save `EXPERIENCES_GUIDE_MAP` as a Production-only Vercel Secret. Its JSON contains an `employees` array of sheet alias and Toast employee GUID pairs (keys `alias` and `guid`), a `generic` deny list of shared employee GUIDs and an optional `confirmedBackups` object keyed by Eventbrite occurrence ID with actual backup GUID values. Keep this data out of Git, test systems, exports and build logs.
 3. Before enabling `EXPERIENCES_TOAST_ENABLED`, verify real order server references, item timestamps and categories on sample days against Toast, including a private event, a refund and adjoining sessions. An unassigned guide, generic login, unverified backup, ambiguous match, unavailable business day or missing required field cannot establish coverage. One unique primary at the local start and session type is required. A confirmed backup must match that event's backup column.
 4. Check the refresh status, date, booked counts and reconciliation in Analytics. A failed ticket refresh preserves the previous report. A missing roster or failed Toast read leaves the affected coverage unavailable while valid ticket metrics can refresh. Disable the experience flags to stop future work. No new external publishing, email, signup writes, dependency or user permission is required.
+
+### Refreshing Groupon in TST
+
+This is an operator import. The report shows the last date checked. The Eventbrite worker preserves Groupon data when updating tickets. An older or incomplete import shows partial coverage, suppresses combined comparisons and leaves unpaid vouchers out of revenue. Outside recorded date coverage, the report labels Eventbrite separately. Prior-year payments can be reconciled from historical statements when the redemption register is unavailable.
+
+1. On a private operator machine, use [Merchant Center Payments](https://merchant.groupon.com/payments) to download the detailed payment CSV. Include the previously checked history and any replacements. Record the processed total in cents for each payment date from the Payments screen independently. Exclude voided totals. The importer supports one processed payment per date, USD and the reviewed Echo tour campaign.
+2. Export redeemed vouchers for all campaigns from the [Voucher List](https://merchant.groupon.com/voucher-list). Include Groupon No., Payable Event, Deal permalink, Option Name, Redeemed at / Check in date and Refunded at. Omit contact details and voucher codes. Confirm the count in the UI. For multiple export windows, combine matching headers once and use nonoverlapping days. Keep exports and controls outside the repository, web app, logs and shared storage.
+3. Prepare private JSON controls. Use the earliest verified redemption date range start for `from`, the first day covered by the register for `vouchersFrom` and the last checked day for `through`. Enter the register count during that interval and every processed payment in the export. A synthetic example follows.
+
+```json
+{
+  "from": "2026-01-01",
+  "vouchersFrom": "2026-01-01",
+  "through": "2026-11-30",
+  "redeemedCount": 2,
+  "processed": { "2026-11-18": 3100 }
+}
+```
+
+4. Check any difference against the processed statement’s **See all transactions** before proceeding. If an export placed an actual replacement line on a voided payment, list the entire verified replacement in `reviewed`. For older history outside both exports, list verified payments processed before `vouchersFrom` in `earlier`. Both optional arrays use the same payment shape. Each entry has `paid`, `net`, `deduction` and `groups`. Each group has `redeemed`, `option` (pair, four, pairGlass or fourGlass), `base` in cents per voucher before promotions, `promo` as a boolean, and `count`. Never enter or infer guest identities. Refunds, new deals, duplicates and unmatched payments require review.
+5. Run `node --import tsx scripts/import-experiences-groupon.ts /private/payments.csv /private/redeemed.csv /private/controls.json` locally. Inspect the aggregate preview privately. It requires no credentials. Check processed totals against the Payments screen and confirm pending vouchers. Retain approved history securely for future imports if the provider limits export windows.
+6. With the verified Neat test database environment and the compatible app deployed, append `--apply-test` to the command. It replaces only Echo’s Groupon totals on the existing snapshot. It rejects a changed snapshot, lost coverage or changed historical payments. Recheck all three periods and the dated booking panel. Delete temporary downloads. The import has no live API, scheduled job or production write mode.
 
 ### Checking guide accounts
 

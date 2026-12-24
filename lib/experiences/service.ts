@@ -23,14 +23,18 @@ export async function publishExperienceReport(organizationId: string, data: Snap
   assertEchoOrganization(organizationId);
   const report = schema.parse(data);
   if (report.today !== easternDay(startedAt)) throw new Error('Unexpected reporting date');
-  const payload = JSON.stringify(report);
+  // The Groupon ledger has its own verified import. Preserve the most recent
+  // one atomically, even if it changed while the ticket refresh was running.
+  const payload = JSON.stringify({ ...report, groupon: undefined });
   // A slower retry cannot undo a more recent run. The existing row is the
   // checkpoint for the last successful complete Eventbrite refresh.
   return prisma.$executeRaw(Prisma.sql`
  INSERT INTO public."ExperienceSnapshot" ("organizationId","reportDay","generatedAt","payload")
  VALUES (${organizationId},${report.today}::date,${startedAt},${payload}::jsonb)
  ON CONFLICT ("organizationId") DO UPDATE SET
-  "reportDay"=EXCLUDED."reportDay","generatedAt"=EXCLUDED."generatedAt","payload"=EXCLUDED."payload"
+  "reportDay"=EXCLUDED."reportDay","generatedAt"=EXCLUDED."generatedAt",
+  "payload"=EXCLUDED."payload" || CASE WHEN "ExperienceSnapshot"."payload" ? 'groupon'
+    THEN jsonb_build_object('groupon',"ExperienceSnapshot"."payload"->'groupon') ELSE '{}'::jsonb END
  WHERE "ExperienceSnapshot"."generatedAt"<EXCLUDED."generatedAt"
  `);
 }

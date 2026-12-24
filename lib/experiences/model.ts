@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ledgerSchema } from './groupon';
 
 export const kinds = ['tour', 'byob', 'private'] as const;
 export type Kind = (typeof kinds)[number];
@@ -106,6 +107,7 @@ export const schema = z
     source: z.enum(['connected', 'snapshot']),
     schedule: z.boolean(),
     toast: z.boolean(),
+    groupon: ledgerSchema.optional(),
     last: pair,
     mtd: pair,
     ytd: pair,

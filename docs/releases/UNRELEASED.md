@@ -1,5 +1,9 @@
 # Unreleased
 
+## Groupon tour proceeds in Experiences — December 24, 2026
+
+Echo administrators in TST see net tour revenue split between Eventbrite tickets and settled Groupon redemptions, plus payment details, package counts, promotional deductions and the net average per voucher. Booking counts stay unchanged. The [private operator import](../product/experiences.md#refreshing-groupon-in-tst) reconciles exports and updates only the optional aggregate on the existing snapshot. No provider credentials, automatic refresh, migration, new permissions, dependencies or production changes.
+
 ## Toast employee IDs for Experiences — December 24, 2026
 
 The Grandview Experiences reader connects the active employee export to assigned order servers using the two Toast IDs for each approved account. It excludes shared logins in both formats and withholds uncertain sales. A future activation requires `labor.employees:read` on the reporting credential. TST uses synthetic references in tests and keeps live refresh disabled. No database, dashboard access, venue sync, schedule or dependency changes. See [Experiences](../product/experiences.md).

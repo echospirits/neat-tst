@@ -2,6 +2,12 @@ import Link from 'next/link';
 import { PageHeader, EmptyState, SectionHeading } from '../../components/PageChrome';
 import { DashboardMetrics, dashboardNumber } from '../AnalyticsDashboard';
 import {
+  grouponSummary,
+  packages,
+  type GrouponSummary,
+  type Settlement,
+} from '../../../lib/experiences/groupon';
+import {
   easternDay,
   periods,
   plan,
@@ -53,8 +59,27 @@ function Capacity({ label, data }: { label: string; data: Fill }) {
     </div>
   );
 }
-function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
-  const per = (r: Stats) => (r.net !== null && r.sessions ? r.net / r.sessions : null);
+function tourNet(s: Stats, g?: GrouponSummary | null) {
+  if (s.net === null && !g?.paidCount) return null;
+  return (s.net ?? 0) + (g?.net ?? 0);
+}
+function Side({
+  s,
+  p,
+  tour = false,
+  current,
+  previous,
+}: {
+  s: Stats;
+  p: Stats;
+  tour?: boolean;
+  current?: GrouponSummary | null;
+  previous?: GrouponSummary | null;
+}) {
+  const net = tourNet(s, current);
+  const prior =
+    current || previous ? (current?.complete && previous?.complete ? tourNet(p, previous) : null) : p.net;
+  const per = (v: number | null, sessions: number) => (v !== null && sessions ? v / sessions : null);
   const pts = s.capacity && p.capacity ? (s.seats / s.capacity - p.seats / p.capacity) * 100 : null;
   return (
     <section className="card dashboard-panel xp-side">
@@ -62,7 +87,7 @@ function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
         title={tour ? 'Distillery Tours' : 'Bottle Your Own Bourbon'}
         description={tour ? 'General admission and prepaid passes' : 'Public sessions · 70–80% fill goal'}
       />
-      {s.sessions === 0 ? (
+      {s.sessions === 0 && !current?.vouchers ? (
         <EmptyState
           title="No completed sessions"
           description="Sales and utilization are unavailable for this period."
@@ -72,7 +97,17 @@ function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
           <DashboardMetrics
             label={tour ? 'Tour results' : 'Public BYOB results'}
             metrics={[
-              { label: 'Net ticket sales', value: money(s.net), note: comparison(s.net, p.net) },
+              {
+                label: !tour
+                  ? 'Net ticket sales'
+                  : !current
+                    ? 'Eventbrite net'
+                    : current.complete
+                      ? 'Net tour revenue'
+                      : 'Tour revenue to date',
+                value: money(net),
+                note: current && !current.complete ? 'Partial Groupon data' : comparison(net, prior),
+              },
               {
                 label: tour ? 'Tour seats booked' : 'Bottling spots booked',
                 value: pct(s.seats, s.capacity),
@@ -92,6 +127,18 @@ function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
             {num(s.seats)} of {num(s.capacity)} {tour ? 'seats' : 'bottling spots'} booked
           </div>
           <dl className="xp-list">
+            {current ? (
+              <>
+                <div>
+                  <dt>Eventbrite net</dt>
+                  <dd>{money(s.net)}</dd>
+                </div>
+                <div>
+                  <dt>Groupon net</dt>
+                  <dd>{money(current.paidCount || current.complete ? current.net : null)}</dd>
+                </div>
+              </>
+            ) : null}
             <div>
               <dt>Sessions offered</dt>
               <dd>
@@ -101,7 +148,8 @@ function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
             <div>
               <dt>Net per session</dt>
               <dd>
-                {money(per(s))} <small>{comparison(per(s), per(p))}</small>
+                {money(per(net, s.sessions))}{' '}
+                <small>{comparison(per(net, s.sessions), per(prior, p.sessions))}</small>
               </dd>
             </div>
             <div>
@@ -124,11 +172,135 @@ function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
     </section>
   );
 }
-function Sales({ s, label, schedule }: { s: Stats; label: string; schedule: boolean }) {
+function PaymentDetail({ batch }: { batch: Settlement }) {
+  const count = batch.groups.reduce((n, g) => n + g.count, 0);
+  const promos = batch.groups.reduce((n, g) => n + (g.promo ? g.count : 0), 0);
+  const pooled = promos > 1 && batch.deduction > 0;
+  return (
+    <div className="xp-payment">
+      <div className="xp-payment-heading">
+        <strong>Processed {date(batch.paid)}</strong>
+        <span>
+          {count} {count === 1 ? 'voucher' : 'vouchers'} · {money(batch.net)} net in period
+        </span>
+      </div>
+      <dl className="xp-list">
+        {batch.groups.map((g, i) => (
+          <div key={i}>
+            <dt>
+              {date(g.redeemed)} · {packages[g.option].label} × {g.count}
+            </dt>
+            <dd>
+              {g.promo && pooled ? (
+                <>
+                  {money(g.base)} <small>each before adjustment</small>
+                </>
+              ) : (
+                <>
+                  {money(g.base - (g.promo ? batch.deduction : 0))} <small>net each</small>
+                </>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {pooled ? (
+        <p>
+          {money(batch.deduction)} shared deduction · {money(batch.net / count)} average net per voucher
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function GrouponPanel({ g, prior }: { g: GrouponSummary; prior: GrouponSummary | null }) {
+  return (
+    <section className="card dashboard-panel xp-groupon">
+      <SectionHeading
+        title="Groupon tour vouchers"
+        description={'By redemption date · Payments checked through ' + date(g.through)}
+      />
+      <DashboardMetrics
+        label="Groupon redemptions and proceeds"
+        metrics={[
+          {
+            label: g.statementsOnly ? 'Vouchers on statements' : 'Vouchers redeemed',
+            value: num(g.vouchers),
+            note: num(g.seats) + ' admissions covered',
+          },
+          {
+            label: 'Net payout',
+            value: money(g.paidCount || g.complete ? g.net : null),
+            note: num(g.paidCount) + ' of ' + num(g.vouchers) + (g.unresolved ? ' included' : ' settled'),
+          },
+          {
+            label: 'Net per voucher',
+            value: money(g.paidCount ? g.net / g.paidCount : null),
+            note: 'Average across settled vouchers',
+          },
+          {
+            label: 'Promotional deductions',
+            value: money(g.paidCount || g.complete ? g.deduction : null),
+            note: 'Already deducted from payout',
+          },
+        ]}
+      />
+      {!g.complete ? (
+        <p className="xp-pending">
+          Partial Groupon coverage. {g.pending ? num(g.pending) + ' awaiting payment. ' : ''}
+          {g.unresolved ? num(g.unresolved) + ' awaiting allocation across periods. ' : ''}
+          Only settled amounts are included.
+        </p>
+      ) : null}
+      <p className="xp-caption">
+        Voucher packages cover two or four people and may include souvenir glasses. Eventbrite supplies the
+        booking counts. A voucher can be redeemed on a different day from the tour.
+      </p>
+      {g.batches.length ? (
+        <details>
+          <summary>Voucher and payment details</summary>
+          <p>
+            {money(g.net + g.deduction)} before promotions − {money(g.deduction)} in deductions ={' '}
+            {money(g.net)} net. Each payment lists the redemption date, package size and voucher count for
+            this period.
+          </p>
+          {prior?.complete ? (
+            <p>
+              Same period last year · {money(prior.net)} Groupon net
+              {prior.statementsOnly ? ' from processed statements only' : ''}.
+            </p>
+          ) : null}
+          {g.pooled ? (
+            <p>
+              Groupon grouped promotional deductions for {num(g.pooled)} vouchers. Those payments show the
+              actual total and average. Individual net amounts appear only when known.
+            </p>
+          ) : null}
+          {g.batches.map((b) => (
+            <PaymentDetail key={b.paid} batch={b} />
+          ))}
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
+function Sales({
+  s,
+  label,
+  schedule,
+  groupon,
+}: {
+  s: Stats;
+  label: string;
+  schedule: boolean;
+  groupon?: GrouponSummary | null;
+}) {
   const sales = s.sales;
-  const full = s.booked > 0 && s.covered === s.booked && sales !== null;
+  const full = s.booked > 0 && s.covered === s.booked && sales !== null && (groupon?.complete ?? true);
   const extra = full ? totalSales(sales) : null;
-  const combined = extra !== null && s.net !== null ? s.net + extra : null;
+  const net = tourNet(s, groupon);
+  const combined = extra !== null && net !== null ? net + extra : null;
   return (
     <div className="xp-sales">
       <h3>{label}</h3>
@@ -218,9 +390,11 @@ export function ExperienceReport({
   const scope = data?.[period],
     s = scope?.current,
     prior = scope?.prior;
+  const groupon = bounds && grouponSummary(data?.groupon, bounds[period].current);
+  const previousGroupon = bounds && grouponSummary(data?.groupon, bounds[period].prior);
   const ticketNet =
-    s && Object.values(s).some((r) => r.sessions)
-      ? Object.values(s).reduce((n, r) => n + (r.net ?? 0), 0)
+    s && (groupon?.paidCount || Object.values(s).some((r) => r.sessions))
+      ? Object.values(s).reduce((n, r) => n + (r.net ?? 0), groupon?.net ?? 0)
       : null;
   const stale = data && today !== data.today;
   return (
@@ -261,10 +435,12 @@ export function ExperienceReport({
               {stale ? 'Last saved report · ' : ''}
               {data.source === 'snapshot' ? 'Verified snapshot' : 'Updated'} {date(data.today)}
             </strong>
-            <span>Eventbrite net sales by event date · Bookings measure reserved spots</span>
+            <span>
+              Eventbrite by event date · {groupon ? 'Groupon by redemption date' : 'Groupon data unavailable'}
+            </span>
           </div>
           <div className="xp-pair">
-            <Side s={s.tour} p={prior.tour} tour />
+            <Side s={s.tour} p={prior.tour} tour current={groupon} previous={previousGroupon} />
             <Side s={s.byob} p={prior.byob} />
           </div>
           <div className="xp-total">
@@ -273,9 +449,11 @@ export function ExperienceReport({
               <strong>{money(s.private.net)}</strong>
             </span>
             <span>
-              All tour and BYOB tickets, net <strong>{money(ticketNet)}</strong>
+              {groupon ? 'Tours and BYOB, net' : 'Eventbrite tickets, net'}
+              {groupon && !groupon.complete ? ' · partial' : ''} <strong>{money(ticketNet)}</strong>
             </span>
           </div>
+          {groupon ? <GrouponPanel g={groupon} prior={previousGroupon} /> : null}
           <section className="card dashboard-panel">
             <SectionHeading title="Next 30 Days" description={span(bounds.future)} />
             <div className="xp-grid">
@@ -308,7 +486,7 @@ export function ExperienceReport({
               description="Grandview · Orders assigned to the scheduled guide from 15 minutes before to 30 minutes after each session."
             />
             <div className="xp-pair">
-              <Sales s={s.tour} label="Distillery Tours" schedule={data.schedule} />
+              <Sales s={s.tour} label="Distillery Tours" schedule={data.schedule} groupon={groupon} />
               <Sales s={s.byob} label="Public BYOB" schedule={data.schedule} />
               {s.private.sessions > 0 ? (
                 <Sales s={s.private} label="Private BYOB" schedule={data.schedule} />
@@ -325,8 +503,9 @@ export function ExperienceReport({
                 Combined amounts require coverage for every booked session. Ticket counts include all classes.
                 BYOB fill uses general admission only. Each prepaid pass reserves one tour seat. Groupon
                 vouchers, gift certificates and complimentary passes count as Prepaid Passes when booked
-                through Eventbrite’s “I Already Have a Tour Pass” option. Ticket sales reflect Eventbrite
-                receipts only.
+                through Eventbrite’s “I Already Have a Tour Pass” option. A prepaid booking adds no external
+                revenue by itself. Verified Groupon proceeds enter tour revenue once, after promotional
+                deductions. No extra seats are added.
               </p>
             </details>
           </section>
