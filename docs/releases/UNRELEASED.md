@@ -1,5 +1,9 @@
 # Unreleased
 
+## Direct Insights navigation and Experiences labels — December 24, 2026
+
+Desktop Insights and mobile More → Insights now open each authorized report directly. Sales Overview, Account Performance and Activity & Effectiveness retain shared filters when switching reports. Production Forecasting has one destination under Insights and keeps its independent feature check. Experiences labels the existing pass option **Prepaid Passes**, keeps **Next 30 Days** above its dated booking window and shows public BYOB fill by weekday in an expanded section. No change to ticket totals, provider access, schedules or database schema. TST only.
+
 ## Experiences in Echo Analytics — December 23, 2026
 
 Echo organization administrators with Analytics can compare completed tours and public BYOB sessions, see private BYOB revenue separately, check the next 30 days and review schedule and Toast coverage. The TST pilot uses a dated aggregate of ticket data and guide matches. Guide sales await live verification. The additive `20261223235000_echo_experiences_snapshot` migration stores a single Echo summary. The daily GitHub job and secure refresh route are disabled in TST. A future release requires the experience sync flags, read-only Sheets connection, validated employee mapping and existing Eventbrite and Toast settings in the [operator guide](../product/experiences.md). No change to guide signups, Board reports, production configuration or dependencies.

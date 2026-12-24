@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ExperienceReport } from '../app/analytics/experiences/ExperienceReport';
 import { AnalyticsNavigation } from '../app/analytics/AnalyticsNavigation';
+import { getInsightsNavigationItems } from '../lib/analytics/reports';
 import { POST } from '../app/api/cron/experiences/route';
 import { latestExperienceReport, publishExperienceReport } from '../lib/experiences/service';
 import { assign, mappingSchema, readSchedule } from '../lib/experiences/guides';
@@ -342,7 +343,6 @@ test('only aggregate fields reach storage, partial coverage never implies a comp
       createElement(ExperienceReport, {
         period: 'last',
         today: '2026-12-26',
-        forecasting: false,
         data: build(),
       }),
     );
@@ -364,13 +364,34 @@ test('only aggregate fields reach storage, partial coverage never implies a comp
   const nav = (eligible: boolean) =>
     renderToStaticMarkup(
       createElement(AnalyticsNavigation, {
-        social: true,
-        forecasting: false,
-        experiences: eligible ? 'available' : undefined,
+        pathname: '/analytics/experiences',
+        items: getInsightsNavigationItems(['ANALYTICS'], {
+          organizationId: 'org_echo_spirits', role: eligible ? 'ADMIN' : 'USER',
+        }),
       }),
     );
   assert.doesNotMatch(nav(false), /analytics\/experiences/);
   assert.match(nav(true), /analytics\/experiences/);
+});
+
+test('prepaid tour seats, saved date ranges and weekday utilization are visible on the report', () => {
+  const data = buildSnapshot(today, [session, byob], [], 0, [
+    { ids: ['1'], net: 2950 },
+    { ids: ['2'], net: 10000 },
+  ], new Map(), sources);
+  for (const date of [today, '2026-12-30']) {
+    const html = renderToStaticMarkup(createElement(ExperienceReport, { period: 'last', today: date, data }));
+    assert.match(html, /<dt>Prepaid Passes<\/dt><dd>6<\/dd>/);
+    assert.match(html, /Next 30 Days/);
+    assert.match(html, /Dec 24, 2026.*Jan 22, 2027/);
+    assert.doesNotMatch(html, /Advance bookings|Tour pass bookings|analytics-tabs|<summary>Public BYOB/);
+    const section = html.split('<section class="card dashboard-panel">').find(s => s.includes('Public BYOB fill by day of week'));
+    assert.ok(section);
+    assert.match(section, /Saturday.*60\.0%/);
+    assert.doesNotMatch(section, /<details/);
+  }
+  const empty = renderToStaticMarkup(createElement(ExperienceReport, { period: 'mtd', today, data }));
+  assert.match(empty, /No public BYOB sessions/);
 });
 test('anonymous cron requests are rejected and the test environment cannot call providers', async () => {
   const before = process.env.EXPERIENCES_JOB_SECRET;

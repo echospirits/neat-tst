@@ -1,10 +1,10 @@
 # Experiences
 
-Open **Analytics → Experiences** as an active Echo organization administrator with Analytics. The report opens to last month. Use Month to date or Year to date to compare completed Eastern days through yesterday against the same dates one year earlier. All figures use the snapshot date. An older report keeps its original date ranges.
+Open **Insights → Experiences** on desktop or **More → Insights → Experiences** on mobile as an active Echo organization administrator with Analytics. The report opens to last month. Use Month to date or Year to date to compare completed Eastern days through yesterday against the same dates one year earlier. All figures use the snapshot date. **Next 30 Days** always shows the dates of its booking window, including on an older snapshot.
 
 ## Reading the report
 
-- **Distillery Tours** count general admissions and redeemed tour pass bookings against the shared event capacity. A reservation measures a booked spot. Attendance and check-in are separate measures.
+- **Distillery Tours** count general admissions and **Prepaid Passes** against shared event capacity. Prepaid Passes counts bookings under Eventbrite’s “I Already Have a Tour Pass” option. It can include Groupon vouchers, gift certificates and complimentary passes. A booking alone establishes neither a redemption nor a payment. The report uses Eventbrite net ticket sales and excludes external proceeds.
 - **Public BYOB** uses general admission bookings divided by bottling spots offered. Companions have separate inventory. Archived tickets remain in ticket counts and net sales, outside the bottling fill rate. The weekday breakdown pools booked spots and capacity for each day.
 - **Private BYOB** contributes its own line to ticket revenue. These sessions never affect public fill. Per-session figures use all eligible completed occurrences, including ones with no bookings.
 - **Net ticket sales** use Eventbrite USD net by occurrence date. Events must reconcile to report IDs, quantity and gross less fees. A missing report prevents publication. A dash means there is no observation for the metric. The upcoming panel shows live public sessions starting tomorrow through day 30. Fully hidden sessions are flagged and excluded.

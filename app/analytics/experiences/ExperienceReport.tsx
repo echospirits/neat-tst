@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { PageHeader, EmptyState, SectionHeading } from '../../components/PageChrome';
-import { AnalyticsNavigation } from '../AnalyticsNavigation';
 import { DashboardMetrics, dashboardNumber } from '../AnalyticsDashboard';
 import {
   easternDay,
@@ -61,7 +60,7 @@ function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
     <section className="card dashboard-panel xp-side">
       <SectionHeading
         title={tour ? 'Distillery Tours' : 'Bottle Your Own Bourbon'}
-        description={tour ? 'General admission and tour passes' : 'Public sessions · 70–80% fill goal'}
+        description={tour ? 'General admission and prepaid passes' : 'Public sessions · 70–80% fill goal'}
       />
       {s.sessions === 0 ? (
         <EmptyState
@@ -110,7 +109,7 @@ function Side({ s, p, tour = false }: { s: Stats; p: Stats; tour?: boolean }) {
               <dd>{num(s.seats - s.passes)}</dd>
             </div>
             <div>
-              <dt>{tour ? 'Tour pass bookings' : 'Companion passes'}</dt>
+              <dt>{tour ? 'Prepaid Passes' : 'Companion passes'}</dt>
               <dd>{num(tour ? s.passes : s.companions)}</dd>
             </div>
             {s.archived > 0 ? (
@@ -209,12 +208,10 @@ function Sales({ s, label, schedule }: { s: Stats; label: string; schedule: bool
 export function ExperienceReport({
   data,
   period,
-  forecasting,
   today = easternDay(new Date()),
 }: {
   data: Snapshot | null;
   period: Period;
-  forecasting: boolean;
   today?: string;
 }) {
   const bounds = data ? plan(data.today) : null;
@@ -252,7 +249,6 @@ export function ExperienceReport({
           ) : null
         }
       />
-      <AnalyticsNavigation social forecasting={forecasting} experiences="current" />
       {!data || !bounds || !s || !prior ? (
         <EmptyState
           title="No experience report yet"
@@ -281,10 +277,7 @@ export function ExperienceReport({
             </span>
           </div>
           <section className="card dashboard-panel">
-            <SectionHeading
-              title={stale ? 'Advance bookings at last refresh' : 'Next 30 days'}
-              description={span(bounds.future)}
-            />
+            <SectionHeading title="Next 30 Days" description={span(bounds.future)} />
             <div className="xp-grid">
               <Capacity label="Tour seats" data={data.upcoming.tour} />
               <Capacity label="BYOB bottling spots" data={data.upcoming.byob} />
@@ -296,6 +289,18 @@ export function ExperienceReport({
                 ticket classes and {data.upcoming.hidden === 1 ? 'is' : 'are'} excluded.
               </div>
             ) : null}
+          </section>
+          <section className="card dashboard-panel">
+            <SectionHeading title="Public BYOB fill by day of week" />
+            {s.byob.sessions > 0 ? (
+              <div className="xp-grid">
+                {s.byob.byDay.map((v, i) =>
+                  v.capacity ? <Capacity key={i} label={days[i]} data={v} /> : null,
+                )}
+              </div>
+            ) : (
+              <p className="xp-caption">No public BYOB sessions were offered in this period.</p>
+            )}
           </section>
           <section className="card dashboard-panel">
             <SectionHeading
@@ -318,20 +323,13 @@ export function ExperienceReport({
               </p>
               <p>
                 Combined amounts require coverage for every booked session. Ticket counts include all classes.
-                BYOB fill uses general admission only. Each booked tour pass uses one tour seat.
+                BYOB fill uses general admission only. Each prepaid pass reserves one tour seat. Groupon
+                vouchers, gift certificates and complimentary passes count as Prepaid Passes when booked
+                through Eventbrite’s “I Already Have a Tour Pass” option. Ticket sales reflect Eventbrite
+                receipts only.
               </p>
             </details>
           </section>
-          {s.byob.sessions > 0 ? (
-            <details className="card dashboard-panel">
-              <summary>Public BYOB fill by day of week</summary>
-              <div className="xp-grid">
-                {s.byob.byDay.map((v, i) =>
-                  v.capacity ? <Capacity key={i} label={days[i]} data={v} /> : null,
-                )}
-              </div>
-            </details>
-          ) : null}
         </>
       )}
     </div>

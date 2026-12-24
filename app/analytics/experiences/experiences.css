@@ -164,9 +164,6 @@
 .xp-report details[open] summary {
   border-bottom: 1px solid var(--line);
 }
-.xp-report details.dashboard-panel {
-  padding-block: 6px;
-}
 @media (min-width: 760px) {
   .xp-pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
