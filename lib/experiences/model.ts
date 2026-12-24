@@ -25,15 +25,6 @@ export const dateKey = z
 export function easternDay(now: Date) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(now);
 }
-export function isExperienceRefreshHour(now: Date) {
-  return (
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'America/New_York',
-      hour: '2-digit',
-      hourCycle: 'h23',
-    }).format(now) === '06'
-  );
-}
 export function shift(day: string, n: number) {
   return new Date(Date.parse(day) + 86400000 * n).toISOString().slice(0, 10);
 }

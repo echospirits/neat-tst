@@ -4,10 +4,6 @@
   "regions": ["iad1"],
   "crons": [
     {
-      "path": "/api/cron/experiences",
-      "schedule": "0 10,11 * * *"
-    },
-    {
       "path": "/api/cron/production-forecasting",
       "schedule": "30 12 * * *"
     },

@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ExperienceReport } from '../app/analytics/experiences/ExperienceReport';
 import { AnalyticsNavigation } from '../app/analytics/AnalyticsNavigation';
-import { GET } from '../app/api/cron/experiences/route';
+import { POST } from '../app/api/cron/experiences/route';
 import { latestExperienceReport, publishExperienceReport } from '../lib/experiences/service';
 import { assign, mappingSchema, readSchedule } from '../lib/experiences/guides';
 import { attribute, categoryMap } from '../lib/experiences/attribution';
@@ -19,7 +19,6 @@ import {
   buildSnapshot,
   emptySales,
   easternDay,
-  isExperienceRefreshHour,
   plan,
   schema,
   summarize,
@@ -147,10 +146,6 @@ test('calendar windows use completed Eastern days and deduplicated leap year and
     groups.map((g) => g.map((r) => r.id)),
     [['11'], ['12']],
   );
-  for (const stamp of ['2026-07-01T10:00Z', '2026-12-01T11:00Z'])
-    assert.equal(isExperienceRefreshHour(new Date(stamp)), true);
-  for (const stamp of ['2026-07-01T11:00Z', '2026-12-01T10:00Z'])
-    assert.equal(isExperienceRefreshHour(new Date(stamp)), false);
 });
 
 const guid = (n: number) => 'ca110000-0000-4000-a000-' + String(n).padStart(12, '0');
@@ -378,17 +373,22 @@ test('only aggregate fields reach storage, partial coverage never implies a comp
   assert.match(nav(true), /analytics\/experiences/);
 });
 test('anonymous cron requests are rejected and the test environment cannot call providers', async () => {
-  const before = process.env.CRON_SECRET;
+  const before = process.env.EXPERIENCES_JOB_SECRET;
   try {
-    process.env.CRON_SECRET = 'fixture-value';
+    process.env.EXPERIENCES_JOB_SECRET = 'fixture-value-for-test-only';
     const request = (auth: string) =>
-      GET(new Request('http://localhost/api/cron/experiences', { headers: { authorization: auth } }));
+      POST(
+        new Request('http://localhost/api/cron/experiences', {
+          method: 'POST',
+          headers: { authorization: auth },
+        }),
+      );
     assert.equal((await request('')).status, 401);
-    assert.equal((await request('Bearer fixture-other')).status, 401);
-    assert.deepEqual(await (await request('Bearer fixture-value')).json(), { skipped: true });
+    assert.equal((await request('Bearer fixture-other-for-test-only')).status, 401);
+    assert.deepEqual(await (await request('Bearer fixture-value-for-test-only')).json(), { skipped: true });
     assert.throws(() => toastOptions());
   } finally {
-    if (before === undefined) delete process.env.CRON_SECRET;
-    else process.env.CRON_SECRET = before;
+    if (before === undefined) delete process.env.EXPERIENCES_JOB_SECRET;
+    else process.env.EXPERIENCES_JOB_SECRET = before;
   }
 });
